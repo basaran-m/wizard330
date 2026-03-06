@@ -1,0 +1,16 @@
+{
+  "name": "wizard-card-game",
+  "version": "1.0.0",
+  "description": "Custom Wizard card game multiplayer",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "socket.io": "^4.6.1"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}
