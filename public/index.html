@@ -104,7 +104,7 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 .center-area{display:flex;flex-direction:column;align-items:center;gap:.5rem;}
 
 /* ── TABLE VIEW ── */
-.table-container{position:relative;width:100%;max-width:680px;height:380px;}
+.table-container{position:relative;width:100%;max-width:680px;height:420px;}
 .table-oval{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:300px;height:170px;border:2px solid var(--border);border-radius:50%;background:rgba(18,18,26,.8);}
 .table-trick-cards{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-wrap:wrap;gap:5px;justify-content:center;align-items:center;max-width:280px;}
 .nameplate{position:absolute;transform:translate(-50%,-50%);background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:.3rem .6rem;text-align:center;min-width:80px;transition:all .25s;white-space:nowrap;}
@@ -576,21 +576,23 @@ function renderSidePanels(state){
 function renderTable(state){
   const container=document.getElementById('table-container');
   const n=state.players.length;
-  // Remove old nameplates
   container.querySelectorAll('.nameplate').forEach(e=>e.remove());
 
-  const W=container.offsetWidth||460,H=280;
-  const cx=W/2,cy=H/2;
-  const rx=cx-55,ry=cy-55;
+  const W=container.offsetWidth||680;
+  const H=container.offsetHeight||380;
+  const cx=W/2, cy=H/2;
+
+  // Oval radii — nameplates sit OUTSIDE the oval
+  // oval is 300x170, so half = 150x85. Add padding so nameplates clear the edge.
+  const PLATE_W=90, PLATE_H=58;
+  const rx = 150 + PLATE_W/2 + 10;  // horizontal clearance
+  const ry = 85  + PLATE_H/2 + 10;  // vertical clearance
+
+  // Others (not me) arranged around the oval, excluding the bottom position
+  const others = state.players.map((p,i)=>({p,i})).filter(({i})=>i!==myIndex);
+  const numOthers = others.length;
 
   state.players.forEach((p,i)=>{
-    // Position: player at myIndex goes to bottom center, others clockwise
-    const relIdx=(i-myIndex+n)%n;
-    // angle: bottom=90deg, going clockwise
-    const angle=(Math.PI/2)+relIdx*(2*Math.PI/n);
-    const x=cx+rx*Math.cos(angle);
-    const y=cy+ry*Math.sin(angle);
-
     const isBidding=state.state==='bidding';
     const isPlaying=['playing','queue_select'].includes(state.state);
     const isActive=(isBidding||isPlaying)&&i===state.currentPlayerIndex;
@@ -598,6 +600,38 @@ function renderTable(state){
     const scoreDisplay=p.dead?`:( ${p.score}`:p.score;
     const bid=state.bids?state.bids[i]:undefined;
     const tricks=state.tricks?(state.tricks[i]||0):0;
+
+    let x, y;
+    if(i===myIndex){
+      // Always at bottom center, below the oval
+      x = cx;
+      y = cy + ry + PLATE_H/2 - 5;
+    } else {
+      // Position others clockwise around the oval, spread across top arc
+      // Exclude the bottom slot (angle=PI/2 = bottom), use top 300 degrees
+      const relIdx = others.findIndex(o=>o.i===i);
+      // Spread from -120deg to +120deg (top arc), avoiding bottom
+      // If only 1 other: put at top. Multiple: spread evenly in top arc.
+      let angle;
+      if(numOthers===1){
+        angle = -Math.PI/2; // top
+      } else {
+        // spread from 210deg to 330deg clockwise (i.e. -150 to -30 from top, avoiding bottom)
+        // In standard math coords: top = -PI/2
+        // We want to spread from PI+PI/6 going counterclockwise to -PI/6
+        // Simpler: evenly space in range [PI*7/6, PI*11/6] (going clockwise, excluding bottom PI/2)
+        const startAngle = Math.PI + Math.PI/6;  // 210 deg
+        const endAngle   = 2*Math.PI - Math.PI/6; // 330 deg  (= -30deg)
+        const span = endAngle - startAngle; // 120 deg * PI/180... actually 2PI/3
+        // Wait — let's just spread evenly over 300 degrees centered on top
+        const totalSpan = 5*Math.PI/3; // 300 degrees
+        const startA = -Math.PI/2 - totalSpan/2;
+        angle = startA + relIdx*(totalSpan/(Math.max(numOthers-1,1)));
+        if(numOthers===1) angle = -Math.PI/2;
+      }
+      x = cx + rx * Math.cos(angle);
+      y = cy + ry * Math.sin(angle);
+    }
 
     const plate=document.createElement('div');
     plate.className=`nameplate${isActive?' active-turn':''}${p.dead?' is-dead':''}`;
