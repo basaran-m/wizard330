@@ -581,14 +581,31 @@ function renderTable(state){
   const W=container.offsetWidth||680;
   const H=container.offsetHeight||420;
   const cx=W/2, cy=H/2;
+  const rx = W/2 - 58;
+  const ry = H/2 - 42;
 
-  // Use most of the container dimensions as the ellipse radii for nameplate centers
-  // Leave ~55px margin on each side so nameplates don't clip
-  const rx = W/2 - 55;
-  const ry = H/2 - 38;
+  // Assign a fixed angle to each seat.
+  // Seat 0 (myIndex) = bottom (PI/2). Others go clockwise from there.
+  // In canvas coords: angle 0=right, PI/2=down, PI=left, -PI/2=up.
+  // We place n seats evenly around the full circle, then rotate so myIndex is at bottom.
+  // BUT: we want the bottom slot reserved exclusively for me, and others in the remaining
+  // n-1 slots spread evenly across the top 300° arc.
+  // Approach: place n equally-spaced slots around 360°, slot 0 = bottom.
+  // Each player's slot = (i - myIndex + n) % n, clockwise from bottom.
+  // Then remap slot 0 (me) to bottom, slots 1..n-1 evenly in top 300°.
 
-  const others = state.players.map((p,i)=>({p,i})).filter(({i})=>i!==myIndex);
-  const numOthers = others.length;
+  const n = state.players.length;
+  // Slot for each player: 0=me(bottom), 1,2,...n-1 clockwise
+  function getAngle(slotIndex) {
+    if (slotIndex === 0) return Math.PI/2; // bottom
+    // Spread slots 1..n-1 evenly across 300° arc centered on top (-PI/2)
+    // from angle (-PI/2 - 150°) to (-PI/2 + 150°) = (-PI/2 - 5PI/6) to (-PI/2 + 5PI/6)
+    const totalSpan = 5*Math.PI/3; // 300°
+    const startA = -Math.PI/2 - totalSpan/2;
+    const numOthers = n - 1;
+    const t = (slotIndex - 1) / Math.max(numOthers - 1, 1);
+    return numOthers === 1 ? -Math.PI/2 : startA + t * totalSpan;
+  }
 
   state.players.forEach((p,i)=>{
     const isBidding=state.state==='bidding';
@@ -599,28 +616,12 @@ function renderTable(state){
     const bid=state.bids?state.bids[i]:undefined;
     const tricks=state.tricks?(state.tricks[i]||0):0;
 
-    let x, y;
-    if(i===myIndex){
-      // Fixed at bottom center
-      x = cx;
-      y = H - 30;
-    } else {
-      // Spread evenly across the top 300° arc (avoiding the bottom 60°)
-      // Angles in standard math: 0=right, PI/2=bottom, -PI/2=top
-      // We want to place from -210° to +30° (i.e. -7PI/6 to PI/6), avoiding PI/2 (bottom)
-      const relIdx = others.findIndex(o=>o.i===i);
-      let angle;
-      if(numOthers === 1){
-        angle = -Math.PI/2; // top center
-      } else {
-        // spread evenly across 300 degrees centered on top (-PI/2)
-        const totalSpan = 5*Math.PI/3; // 300°
-        const startA = -Math.PI/2 - totalSpan/2;
-        angle = startA + relIdx * (totalSpan / (numOthers - 1));
-      }
-      x = cx + rx * Math.cos(angle);
-      y = cy + ry * Math.sin(angle);
-    }
+    const slot = (i - myIndex + n) % n;
+    const angle = getAngle(slot);
+    let x = cx + rx * Math.cos(angle);
+    let y = cy + ry * Math.sin(angle);
+    // Pin my nameplate to bottom edge
+    if (slot === 0) { x = cx; y = H - 28; }
 
     const plate=document.createElement('div');
     plate.className=`nameplate${isActive?' active-turn':''}${p.dead?' is-dead':''}`;
