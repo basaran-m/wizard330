@@ -15,7 +15,7 @@
   --wizard-color:#9b59b6; --jester-color:#e67e22;
   --super-trump:#00e5ff; --dead-color:#c0392b; --green:#27ae60;
   --target-color:#ff6b35;
-  --radius:12px; --card-w:68px; --card-h:100px;
+  --radius:12px; --card-w:82px; --card-h:118px;
 }
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:var(--bg);color:var(--text);font-family:'Crimson Pro',serif;min-height:100vh;overflow-x:hidden;}
@@ -81,8 +81,8 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 .under{background:rgba(39,174,96,.15);border:1px solid var(--green);color:var(--green);}
 .exact{background:rgba(201,168,76,.15);border:1px solid var(--gold);color:var(--gold);}
 
-.game-body{flex:1;display:grid;grid-template-columns:170px 1fr 170px;padding:.75rem;gap:.75rem;overflow:auto;}
-@media(max-width:700px){.game-body{grid-template-columns:1fr;}.side-panel{display:none;}}
+.game-body{flex:1;display:grid;grid-template-columns:180px 1fr 200px;padding:.75rem;gap:.75rem;overflow:auto;min-height:0;}
+@media(max-width:800px){.game-body{grid-template-columns:1fr;}.side-panel{display:none;}}
 
 /* ── SIDE PANELS ── */
 .side-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:.85rem;overflow-y:auto;max-height:calc(100vh - 110px);}
@@ -104,9 +104,9 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 .center-area{display:flex;flex-direction:column;align-items:center;gap:.5rem;}
 
 /* ── TABLE VIEW ── */
-.table-container{position:relative;width:100%;max-width:500px;height:280px;}
-.table-oval{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:220px;height:130px;border:2px solid var(--border);border-radius:50%;background:rgba(18,18,26,.8);}
-.table-trick-cards{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-items:center;max-width:200px;}
+.table-container{position:relative;width:100%;max-width:680px;height:380px;}
+.table-oval{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:300px;height:170px;border:2px solid var(--border);border-radius:50%;background:rgba(18,18,26,.8);}
+.table-trick-cards{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-wrap:wrap;gap:5px;justify-content:center;align-items:center;max-width:280px;}
 .nameplate{position:absolute;transform:translate(-50%,-50%);background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:.3rem .6rem;text-align:center;min-width:80px;transition:all .25s;white-space:nowrap;}
 .nameplate.active-turn{border-color:var(--gold);box-shadow:0 0 16px rgba(201,168,76,.5),0 0 6px rgba(201,168,76,.3);animation:glow 1.2s ease-in-out infinite;}
 .nameplate.is-dead{border-color:var(--dead-color);opacity:.8;}
@@ -270,21 +270,18 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 <div id="game-screen" class="screen">
   <div class="game-header">
     <span class="game-title">WIZARD</span>
-    <div class="header-info">
-      <span id="header-round" style="color:var(--text-mid);">Round —</span>
-      <span id="header-trump" style="font-size:.82rem;"></span>
-      <span id="over-under-display"></span>
-      <div class="wizard-counters">
-        <span class="wiz-count" id="wiz-total">🧙 — in game</span>
-        <span class="wiz-count" id="wiz-round">— this round</span>
-      </div>
-      <span class="toggle-indicator toggle-off" id="toggle-display">Toggle OFF</span>
-    </div>
+    <span id="header-round" style="color:var(--text-mid);font-size:.95rem;">Round —</span>
   </div>
   <div class="game-body">
-    <div class="side-panel">
-      <h3>Scores</h3>
-      <div id="scores-list"></div>
+    <div class="side-panel" style="display:flex;flex-direction:column;gap:.75rem;">
+      <div>
+        <div style="font-family:'Cinzel Decorative',serif;font-size:.75rem;color:var(--gold-dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.5rem;">Scores</div>
+        <div id="scores-list"></div>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:.6rem;display:flex;flex-direction:column;gap:.4rem;">
+        <div id="left-wiz-total" style="font-size:.82rem;color:var(--wizard-color);"></div>
+        <div id="left-toggle" style="font-size:.78rem;"></div>
+      </div>
     </div>
     <div class="center-area">
       <div class="status-area" id="status-area"></div>
@@ -304,9 +301,18 @@ input:focus,select:focus{border-color:var(--gold-dim);}
         <div class="hand-cards" id="hand-cards"></div>
       </div>
     </div>
-    <div class="side-panel">
-      <h3>Bids / Tricks</h3>
-      <div id="bids-list"></div>
+    <div class="side-panel" style="display:flex;flex-direction:column;gap:.75rem;">
+      <div id="trump-info-panel">
+        <div style="font-family:'Cinzel Decorative',serif;font-size:.75rem;color:var(--gold-dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.5rem;">Trump</div>
+        <div id="right-trump" style="font-size:.9rem;color:var(--text-mid);"></div>
+        <div id="right-super" style="font-size:.85rem;color:var(--super-trump);margin-top:.3rem;"></div>
+      </div>
+      <div>
+        <div style="font-family:'Cinzel Decorative',serif;font-size:.75rem;color:var(--gold-dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.5rem;">Bids / Tricks</div>
+        <div id="bids-list"></div>
+      </div>
+      <div id="right-over-under" style="padding:.4rem 0;border-top:1px solid var(--border);"></div>
+      <div id="right-wiz-round" style="font-size:.82rem;color:var(--wizard-color);padding:.2rem 0;"></div>
     </div>
   </div>
 </div>
@@ -373,12 +379,13 @@ input:focus,select:focus{border-color:var(--gold-dim);}
     <h2>Game Over</h2>
     <div class="winner-banner" id="winner-banner"></div>
     <div class="podium" id="final-podium"></div>
+    <button class="btn" onclick="playAgain()" style="margin-top:1rem;">Play Again</button>
   </div>
 </div>
 
 <!-- Stats Modal -->
 <div class="modal-overlay" id="stats-modal">
-  <div class="modal" style="max-width:560px;">
+  <div class="modal" style="max-width:860px;width:95vw;">
     <h2>Statistics</h2>
     <div id="stats-content" style="overflow-x:auto;"></div>
     <button class="btn" onclick="closeModal('stats-modal')" style="margin-top:1rem;">Close</button>
@@ -514,29 +521,34 @@ function renderGame(state){
 
 function renderHeader(state){
   document.getElementById('header-round').textContent=`Round ${state.currentRound} / ${state.numRounds}`;
-  const trumpDiv=document.getElementById('header-trump');
-  if(state.trumpSuit==='dealer_choice')trumpDiv.innerHTML=`<span style="color:var(--wizard-color)">Wizard flipped</span>`;
-  else if(state.trumpSuit)trumpDiv.innerHTML=`Trump: ${suitIcon(state.trumpSuit)} ${capitalize(state.trumpSuit)}`;
-  else if(state.trumpCard)trumpDiv.innerHTML=`<span style="color:var(--text-dim)">No trump</span>`;
-  else trumpDiv.innerHTML='';
-  if(state.superTrump)trumpDiv.innerHTML+=` <span style="color:var(--super-trump)">⚡${cardLabel(state.superTrump)}</span>`;
 
-  // Over/under
-  const ouDiv=document.getElementById('over-under-display');
-  if(state.state==='playing'||state.state==='bidding'&&Object.keys(state.bids||{}).length>0){
-    if(state.overUnder!==undefined&&state.overUnder!==null&&(state.state==='playing'||state.state==='round_end')){
-      const ou=state.overUnder;
-      if(ou>0)ouDiv.innerHTML=`<span class="over-under-badge over">+${ou} over</span>`;
-      else if(ou<0)ouDiv.innerHTML=`<span class="over-under-badge under">${ou} under</span>`;
-      else ouDiv.innerHTML=`<span class="over-under-badge exact">Exact!</span>`;
-    }else ouDiv.innerHTML='';
+  // Right panel: trump + super trump
+  const rt=document.getElementById('right-trump');
+  const rs=document.getElementById('right-super');
+  if(state.trumpSuit==='dealer_choice'){rt.innerHTML=`<span style="color:var(--wizard-color)">Wizard flipped — dealer chooses</span>`;}
+  else if(state.trumpSuit){rt.innerHTML=`${suitIcon(state.trumpSuit)} ${capitalize(state.trumpSuit)}`;}
+  else if(state.trumpCard){rt.innerHTML=`<span style="color:var(--text-dim)">No trump</span>`;}
+  else rt.innerHTML='';
+  rs.innerHTML=state.superTrump?`⚡ Super: ${cardLabel(state.superTrump)}`:'';
+
+  // Right panel: over/under
+  const ouDiv=document.getElementById('right-over-under');
+  const showOU=['playing','round_end','awaiting_revival'].includes(state.state);
+  if(showOU&&state.overUnder!==undefined&&state.overUnder!==null){
+    const ou=state.overUnder;
+    if(ou>0)ouDiv.innerHTML=`<span class="over-under-badge over">+${ou} over</span>`;
+    else if(ou<0)ouDiv.innerHTML=`<span class="over-under-badge under">${ou} under</span>`;
+    else ouDiv.innerHTML=`<span class="over-under-badge exact">Exact!</span>`;
   }else ouDiv.innerHTML='';
 
-  document.getElementById('wiz-total').textContent=`🧙 ${state.totalWizards||0} in game`;
-  document.getElementById('wiz-round').textContent=`${state.roundWizardsPlayed||0} this round`;
-  const tog=document.getElementById('toggle-display');
-  tog.textContent=`Toggle ${state.toggleState?'ON':'OFF'}`;
-  tog.className=`toggle-indicator ${state.toggleState?'toggle-on':'toggle-off'}`;
+  // Right panel: wizards this round
+  document.getElementById('right-wiz-round').textContent=`🧙 ${state.roundWizardsPlayed||0} wizard${(state.roundWizardsPlayed||0)===1?'':'s'} played this round`;
+
+  // Left panel: total distinct wizards seen + toggle
+  document.getElementById('left-wiz-total').textContent=`🧙 ${state.totalWizards||0} distinct wizard${(state.totalWizards||0)===1?'':'s'} seen`;
+  const togEl=document.getElementById('left-toggle');
+  togEl.textContent=`Toggle ${state.toggleState?'ON':'OFF'}`;
+  togEl.className=`toggle-indicator ${state.toggleState?'toggle-on':'toggle-off'}`;
 }
 
 function renderSidePanels(state){
@@ -825,6 +837,12 @@ function cardsMatch(a,b){return a&&b&&a.type===b.type&&a.suit===b.suit&&a.value=
 function capitalize(s){return s?s[0].toUpperCase()+s.slice(1):'';}
 function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function setErr(id,msg){const el=document.getElementById(id);if(el)el.textContent=msg;}
+function playAgain(){
+  closeModal('game-end-modal');
+  // Reload page to go back to lobby
+  window.location.reload();
+}
+
 function showNotif(msg,type=''){
   const el=document.createElement('div');
   el.className=`notif ${type}`;el.textContent=msg;
