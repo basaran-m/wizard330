@@ -584,18 +584,7 @@ function renderTable(state){
   const rx = W/2 - 58;
   const ry = H/2 - 42;
 
-  // Assign a fixed angle to each seat.
-  // Seat 0 (myIndex) = bottom (PI/2). Others go clockwise from there.
-  // In canvas coords: angle 0=right, PI/2=down, PI=left, -PI/2=up.
-  // We place n seats evenly around the full circle, then rotate so myIndex is at bottom.
-  // BUT: we want the bottom slot reserved exclusively for me, and others in the remaining
-  // n-1 slots spread evenly across the top 300° arc.
-  // Approach: place n equally-spaced slots around 360°, slot 0 = bottom.
-  // Each player's slot = (i - myIndex + n) % n, clockwise from bottom.
-  // Then remap slot 0 (me) to bottom, slots 1..n-1 evenly in top 300°.
-
-  const n = state.players.length;
-  // Slot for each player: 0=me(bottom), 1,2,...n-1 clockwise
+  // Slot for each player: 0=me(bottom), 1..n-1 clockwise around top arc
   function getAngle(slotIndex) {
     if (slotIndex === 0) return Math.PI/2; // bottom
     // Spread slots 1..n-1 evenly across 300° arc centered on top (-PI/2)
