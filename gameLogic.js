@@ -81,13 +81,10 @@ function buildGameDeck(numPlayers, numRounds) {
   return { gameDeck, remainder };
 }
 
-// Draw seating cards from a fresh single deck, return sorted player order
+// Draw seating cards from a fresh single deck — one per player, in random order
 function drawSeatingCards(numPlayers) {
   const deck = shuffle(createStandardDeck());
-  const drawn = deck.slice(0, numPlayers);
-  // Sort highest to lowest (index 0 = dealer)
-  drawn.sort(compareCards);
-  return drawn;
+  return deck.slice(0, numPlayers); // unsorted — doSeating assigns and sorts
 }
 
 function dealRound(gameDeck, remainder, round, numPlayers, numRounds) {
