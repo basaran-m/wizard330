@@ -579,16 +579,14 @@ function renderTable(state){
   container.querySelectorAll('.nameplate').forEach(e=>e.remove());
 
   const W=container.offsetWidth||680;
-  const H=container.offsetHeight||380;
+  const H=container.offsetHeight||420;
   const cx=W/2, cy=H/2;
 
-  // Oval radii — nameplates sit OUTSIDE the oval
-  // oval is 300x170, so half = 150x85. Add padding so nameplates clear the edge.
-  const PLATE_W=90, PLATE_H=58;
-  const rx = 150 + PLATE_W/2 + 10;  // horizontal clearance
-  const ry = 85  + PLATE_H/2 + 10;  // vertical clearance
+  // Use most of the container dimensions as the ellipse radii for nameplate centers
+  // Leave ~55px margin on each side so nameplates don't clip
+  const rx = W/2 - 55;
+  const ry = H/2 - 38;
 
-  // Others (not me) arranged around the oval, excluding the bottom position
   const others = state.players.map((p,i)=>({p,i})).filter(({i})=>i!==myIndex);
   const numOthers = others.length;
 
@@ -603,31 +601,22 @@ function renderTable(state){
 
     let x, y;
     if(i===myIndex){
-      // Always at bottom center, below the oval
+      // Fixed at bottom center
       x = cx;
-      y = cy + ry + PLATE_H/2 - 5;
+      y = H - 30;
     } else {
-      // Position others clockwise around the oval, spread across top arc
-      // Exclude the bottom slot (angle=PI/2 = bottom), use top 300 degrees
+      // Spread evenly across the top 300° arc (avoiding the bottom 60°)
+      // Angles in standard math: 0=right, PI/2=bottom, -PI/2=top
+      // We want to place from -210° to +30° (i.e. -7PI/6 to PI/6), avoiding PI/2 (bottom)
       const relIdx = others.findIndex(o=>o.i===i);
-      // Spread from -120deg to +120deg (top arc), avoiding bottom
-      // If only 1 other: put at top. Multiple: spread evenly in top arc.
       let angle;
-      if(numOthers===1){
-        angle = -Math.PI/2; // top
+      if(numOthers === 1){
+        angle = -Math.PI/2; // top center
       } else {
-        // spread from 210deg to 330deg clockwise (i.e. -150 to -30 from top, avoiding bottom)
-        // In standard math coords: top = -PI/2
-        // We want to spread from PI+PI/6 going counterclockwise to -PI/6
-        // Simpler: evenly space in range [PI*7/6, PI*11/6] (going clockwise, excluding bottom PI/2)
-        const startAngle = Math.PI + Math.PI/6;  // 210 deg
-        const endAngle   = 2*Math.PI - Math.PI/6; // 330 deg  (= -30deg)
-        const span = endAngle - startAngle; // 120 deg * PI/180... actually 2PI/3
-        // Wait — let's just spread evenly over 300 degrees centered on top
-        const totalSpan = 5*Math.PI/3; // 300 degrees
+        // spread evenly across 300 degrees centered on top (-PI/2)
+        const totalSpan = 5*Math.PI/3; // 300°
         const startA = -Math.PI/2 - totalSpan/2;
-        angle = startA + relIdx*(totalSpan/(Math.max(numOthers-1,1)));
-        if(numOthers===1) angle = -Math.PI/2;
+        angle = startA + relIdx * (totalSpan / (numOthers - 1));
       }
       x = cx + rx * Math.cos(angle);
       y = cy + ry * Math.sin(angle);
