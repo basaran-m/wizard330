@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Wizard — Custom Edition</title>
+<title>Wizard 330</title>
 <script src="/socket.io/socket.io.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet"/>
 <style>
@@ -220,7 +220,7 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 
 <!-- LOBBY -->
 <div id="lobby-screen" class="screen active">
-  <div class="logo"><h1>WIZARD</h1><p>Custom Edition</p></div>
+  <div class="logo"><h1>WIZARD 330</h1></div>
   <div class="lobby-box">
     <div class="tab-row">
       <button class="tab-btn active" onclick="switchTab('create')">Create Room</button>
@@ -443,6 +443,11 @@ socket.on('game_state',(state)=>{
       });
     }
     prevRoundCount=state.roundScores.length;
+  }
+
+  // Toggle flip notification
+  if(gameState&&state.toggleState!==gameState.toggleState){
+    showNotif(state.toggleState?'🔀 Toggle is now ON':'🔀 Toggle is now OFF', state.toggleState?'revival':'');
   }
 
   // Dishonorable steal notification
