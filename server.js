@@ -57,6 +57,8 @@ function createRoom(code) {
     finalRanking: null,
     lastTrickWinner: null,
     lastDishonorableSteal: null, // { playerIndex, playerName } for display
+    scoreHistory: {},   // { playerIndex: [{round, score, failed}] }
+    deathRound: {},     // { playerIndex: round } — round they most recently died
   };
 }
 
@@ -65,6 +67,7 @@ function initStats(room) {
     room.stats[i] = { fails: 0, wizards: 0, jesters: 0, superTrumps: 0, queues: 0, steals: 0, targeted: 0, targetFails: 0 };
     room.queues[i] = [];
     room.targetHistory[i] = [];
+    room.scoreHistory[i] = [];
   });
 }
 
@@ -99,6 +102,8 @@ function roomSummary(room) {
     finalRanking: room.finalRanking,
     lastTrickWinner: room.lastTrickWinner,
     lastDishonorableSteal: room.lastDishonorableSteal,
+    scoreHistory: room.scoreHistory,
+    deathRound: room.deathRound,
     queues: room.queues,
   };
 }
@@ -252,7 +257,27 @@ function endRound(room) {
       }
     }
 
+    // Record score history before applying death/revival
+    room.scoreHistory[i] = room.scoreHistory[i] || [];
+    room.scoreHistory[i].push({ round: room.currentRound, score: newScore, failed });
+
     const deathEvent = checkDeathAndRevival(room, i, newScore);
+    if (deathEvent === 'died') {
+      room.deathRound[i] = room.currentRound;
+    }
+    if (deathEvent === 'revived') {
+      // Calculate revival score
+      const dn = room.deathRound[i] || 0;
+      const dm = room.currentRound;
+      const history = (room.scoreHistory[i] || []).filter(h => h.round > dn && h.round <= dm);
+      const maxDist = history.reduce((max, h) => Math.max(max, Math.abs(h.score - 330)), 0);
+      const missedBids = history.filter(h => h.failed).length;
+      const revivalScore = 330 + maxDist + 20 * missedBids;
+      room.players[i].score = revivalScore;
+      roundResult.push({ playerIndex: i, bid, won, delta, newScore: revivalScore, deathEvent, dead: room.players[i].dead, revivalScore });
+      revivals.push(i);
+      continue;
+    }
     room.players[i].score = newScore;
     roundResult.push({ playerIndex: i, bid, won, delta, newScore, deathEvent, dead: room.players[i].dead });
     if (deathEvent === 'revived') revivals.push(i);
@@ -267,11 +292,7 @@ function endRound(room) {
   room.roundScores.push(roundResult);
   room.dealerIndex = nextPlayer(room, room.dealerIndex);
 
-  if (revivals.length > 0) {
-    room.state = 'awaiting_revival';
-    room.pendingRevival = { queue: revivals, current: 0 };
-    broadcast(room);
-  } else if (room.currentRound >= room.numRounds) {
+  if (room.currentRound >= room.numRounds) {
     endGame(room);
   } else {
     room.state = 'round_end';
@@ -630,28 +651,7 @@ io.on('connection', (socket) => {
     startRound(room);
   });
 
-  socket.on('submit_revival_score', ({ score }) => {
-    const room = rooms[socket.roomCode];
-    if (!room || room.state !== 'awaiting_revival') return;
-    const myIndex = room.players.findIndex(p => p.id === socket.id);
-    if (myIndex !== room.dealerIndex) return;
-
-    const { queue, current } = room.pendingRevival;
-    room.players[queue[current]].score = parseInt(score);
-
-    if (current + 1 < queue.length) {
-      room.pendingRevival.current++;
-      broadcast(room);
-    } else {
-      room.pendingRevival = null;
-      if (room.currentRound >= room.numRounds) {
-        endGame(room);
-      } else {
-        room.state = 'round_end';
-        broadcast(room);
-      }
-    }
-  });
+  // Revival scores are now auto-calculated — no manual input needed
 
   socket.on('disconnect', () => {
     const room = rooms[socket.roomCode];
