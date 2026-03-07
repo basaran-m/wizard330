@@ -49,6 +49,7 @@ function createRoom(code) {
     consecutiveTarget: {},     // { playerIndex: count }
     seatingCards: [],          // drawn cards for seating
     totalWizards: 0,
+    seenWizards: {},
     roundWizardsPlayed: 0,
     dishonorablePending: null, // { playerIndex, cardsLeft } waiting for queue selection
     deferredQueues: [],        // [{ playerIndex }] queues deferred to next round
@@ -90,6 +91,7 @@ function roomSummary(room) {
     target: room.target,
     seatingCards: room.seatingCards,
     totalWizards: room.totalWizards,
+    seenWizards: room.seenWizards,
     roundWizardsPlayed: room.roundWizardsPlayed,
     dishonorablePending: room.dishonorablePending,
     deferredQueues: room.deferredQueues,
@@ -363,7 +365,8 @@ io.on('connection', (socket) => {
     const { gameDeck, remainder } = buildGameDeck(room.players.length, room.numRounds);
     room.gameDeck = gameDeck;
     room.remainder = remainder;
-    room.totalWizards = countWizardsInDeck(gameDeck);
+    room.totalWizards = 0;
+    room.seenWizards = {};
     startRound(room);
   });
 
@@ -480,6 +483,16 @@ io.on('connection', (socket) => {
     if (card.type === 'wizard') {
       room.stats[myIndex].wizards++;
       room.roundWizardsPlayed++;
+      // Track distinct wizards seen: only increment totalWizards on confirmed new distinct
+      const wizKey = `wizard_${card.suit}`;
+      room.seenWizards[wizKey] = (room.seenWizards[wizKey] || 0) + 1;
+      if (room.seenWizards[wizKey] === 1) {
+        // First time this wizard suit seen — could be 1 or 2 in deck, count as 1 confirmed
+        room.totalWizards++;
+      } else if (room.seenWizards[wizKey] === 2) {
+        // Second copy played — confirms 2 distinct copies exist
+        room.totalWizards++;
+      }
     }
     if (card.type === 'jester') room.stats[myIndex].jesters++;
     if (room.superTrump && cardsMatch(card, room.superTrump)) room.stats[myIndex].superTrumps++;
