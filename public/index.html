@@ -362,16 +362,7 @@ input:focus,select:focus{border-color:var(--gold-dim);}
   </div>
 </div>
 
-<!-- Revival Modal -->
-<div class="modal-overlay" id="revival-modal">
-  <div class="modal">
-    <h2>⚡ Revival!</h2>
-    <p style="color:var(--text-mid);margin-bottom:1rem;" id="revival-text"></p>
-    <div class="field"><label>New Score for Revived Player</label><input id="revival-score-input" type="number" placeholder="New score"/></div>
-    <button class="btn" onclick="submitRevivalScore()">Confirm</button>
-    <div class="error-msg" id="revival-error"></div>
-  </div>
-</div>
+
 
 <!-- Game End Modal -->
 <div class="modal-overlay" id="game-end-modal">
@@ -428,7 +419,7 @@ function confirmSeating(){socket.emit('confirm_seating');}
 socket.on('room_created',({code})=>{document.getElementById('room-code-display').textContent=code;});
 socket.on('error',(msg)=>{
   showNotif(msg,'error');
-  ['create-error','join-error','bid-error','revival-error'].forEach(id=>setErr(id,msg));
+  ['create-error','join-error','bid-error'].forEach(id=>setErr(id,msg));
 });
 
 // ── STATE ─────────────────────────────────────────────────────────────────────
@@ -744,9 +735,7 @@ function handleModals(state){
   // Round end
   if(state.state==='round_end')openRoundEndModal(state);
   else closeModal('round-modal');
-  // Revival
-  if(state.state==='awaiting_revival'&&myIndex===state.dealerIndex&&state.pendingRevival)openRevivalModal(state);
-  else closeModal('revival-modal');
+
   // Game end
   if(state.state==='game_end')openGameEndModal(state);
 }
@@ -773,14 +762,6 @@ function openRoundEndModal(state){
   document.getElementById('next-round-btn').style.display=(!isLast&&myIndex===state.dealerIndex)?'block':'none';
   document.getElementById('next-round-waiting').style.display=(!isLast&&myIndex!==state.dealerIndex)?'block':'none';
   openModal('round-modal');
-}
-
-function openRevivalModal(state){
-  const {queue,current}=state.pendingRevival;
-  document.getElementById('revival-text').textContent=`${state.players[queue[current]].name} hit 330 again — revived! Enter their new score.`;
-  document.getElementById('revival-score-input').value='';
-  setErr('revival-error','');
-  openModal('revival-modal');
 }
 
 function openGameEndModal(state){
@@ -819,13 +800,6 @@ function playCard(idx){
 function selectQueueCard(idx){socket.emit('select_queue_card',{cardIndex:idx});closeModal('queue-modal');}
 function selectDeferredQueue(idx){socket.emit('select_deferred_queue',{cardIndex:idx});closeModal('deferred-queue-modal');}
 function nextRound(){socket.emit('next_round');closeModal('round-modal');}
-function submitRevivalScore(){
-  const val=document.getElementById('revival-score-input').value;
-  if(val==='')return setErr('revival-error','Enter a score');
-  socket.emit('submit_revival_score',{score:parseInt(val)});
-  closeModal('revival-modal');
-}
-
 // ── CLIENT VALIDATION ─────────────────────────────────────────────────────────
 function isValidClientPlay(card,trick){
   if(card.type==='wizard'||card.type==='jester')return true;
