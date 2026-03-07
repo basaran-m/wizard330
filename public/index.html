@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Wizard — Custom Edition</title>
+<script src="/socket.io/socket.io.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:#0a0a0f; --surface:#12121a; --card-bg:#1a1a28; --border:#2e2e4a;
+  --gold:#c9a84c; --gold-light:#e8c76a; --gold-dim:#6b5a2a;
+  --red:#c0392b; --red-light:#e74c3c;
+  --text:#e8e0d0; --text-dim:#7a7060; --text-mid:#b0a890;
+  --wizard-color:#9b59b6; --jester-color:#e67e22;
+  --super-trump:#00e5ff; --dead-color:#c0392b; --green:#27ae60;
+  --target-color:#ff6b35;
+  --radius:12px; --card-w:68px; --card-h:100px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'Crimson Pro',serif;min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 20%,rgba(201,168,76,.04) 0%,transparent 60%),radial-gradient(ellipse at 80% 80%,rgba(155,89,182,.05) 0%,transparent 60%);pointer-events:none;z-index:0;}
+
+.screen{display:none;position:relative;z-index:1;}
+.screen.active{display:flex;}
+
+/* ── LOBBY ── */
+#lobby-screen{flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:2rem;}
+.logo{text-align:center;margin-bottom:3rem;}
+.logo h1{font-family:'Cinzel Decorative',serif;font-size:clamp(2.5rem,6vw,4rem);color:var(--gold);letter-spacing:.08em;text-shadow:0 0 40px rgba(201,168,76,.3);}
+.logo p{color:var(--text-dim);font-style:italic;font-size:1.1rem;margin-top:.5rem;letter-spacing:.2em;text-transform:uppercase;}
+.lobby-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:2rem;width:100%;max-width:420px;position:relative;overflow:hidden;}
+.lobby-box::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);}
+.tab-row{display:flex;margin-bottom:1.5rem;border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+.tab-btn{flex:1;padding:.6rem;background:transparent;border:none;color:var(--text-dim);font-family:'Crimson Pro',serif;font-size:1rem;cursor:pointer;}
+.tab-btn.active{background:var(--gold-dim);color:var(--gold-light);}
+.tab-content{display:none;} .tab-content.active{display:block;}
+.field{margin-bottom:1rem;}
+label{display:block;font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.4rem;}
+input,select{width:100%;background:var(--card-bg);border:1px solid var(--border);color:var(--text);padding:.6rem .9rem;border-radius:8px;font-family:'Crimson Pro',serif;font-size:1rem;outline:none;transition:border-color .2s;}
+input:focus,select:focus{border-color:var(--gold-dim);}
+.btn{display:inline-block;padding:.7rem 1.5rem;border:1px solid var(--gold-dim);background:linear-gradient(135deg,rgba(201,168,76,.12),rgba(201,168,76,.04));color:var(--gold-light);font-family:'Cinzel Decorative',serif;font-size:.85rem;letter-spacing:.08em;border-radius:8px;cursor:pointer;transition:all .2s;width:100%;text-align:center;}
+.btn:hover{background:linear-gradient(135deg,rgba(201,168,76,.25),rgba(201,168,76,.1));border-color:var(--gold);box-shadow:0 0 20px rgba(201,168,76,.15);}
+.btn:disabled{opacity:.4;cursor:not-allowed;}
+.error-msg{color:var(--red-light);font-size:.9rem;margin-top:.5rem;min-height:1.2em;}
+
+/* ── WAITING ── */
+#waiting-screen{flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:2rem;}
+.room-code-display{font-family:'Times New Roman',Times,serif;font-size:3.5rem;color:var(--gold);letter-spacing:.3em;text-shadow:0 0 30px rgba(201,168,76,.4);margin:1rem 0;font-weight:700;}
+.player-list{width:100%;max-width:400px;margin:1rem 0;}
+.player-item{display:flex;align-items:center;gap:.75rem;padding:.6rem 1rem;border-bottom:1px solid var(--border);font-size:1.1rem;}
+.player-dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0;}
+.rounds-selector{width:100%;max-width:400px;margin:1rem 0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;}
+.rounds-selector h3{font-family:'Cinzel Decorative',serif;font-size:.8rem;color:var(--gold-dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.75rem;}
+.rounds-chips{display:flex;flex-wrap:wrap;gap:.4rem;}
+.round-chip{padding:.3rem .7rem;border-radius:999px;border:1px solid var(--border);background:var(--card-bg);color:var(--text-mid);font-family:'Crimson Pro',serif;font-size:.95rem;cursor:pointer;transition:all .15s;}
+.round-chip:hover{border-color:var(--gold-dim);color:var(--gold);}
+.round-chip.selected{border-color:var(--gold);background:var(--gold-dim);color:var(--gold-light);}
+
+/* ── SEATING SCREEN ── */
+#seating-screen{flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:2rem;gap:1.5rem;}
+.seating-table{width:100%;max-width:500px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;}
+.seating-row{display:flex;align-items:center;justify-content:space-between;padding:.75rem 1.25rem;border-bottom:1px solid var(--border);font-size:1rem;}
+.seating-row:first-child{background:rgba(201,168,76,.08);}
+.seating-rank{color:var(--gold-dim);font-size:.85rem;width:1.5rem;}
+.seating-name{flex:1;color:var(--text);}
+.seating-card{font-size:.9rem;}
+
+/* ── GAME SCREEN ── */
+#game-screen{flex-direction:column;min-height:100vh;}
+.game-header{display:flex;align-items:center;justify-content:space-between;padding:.6rem 1.2rem;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap;gap:.4rem;}
+.game-title{font-family:'Cinzel Decorative',serif;font-size:1rem;color:var(--gold);}
+.header-info{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;font-size:.85rem;}
+.toggle-indicator{padding:.2rem .6rem;border-radius:999px;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;border:1px solid;}
+.toggle-on{border-color:var(--super-trump);color:var(--super-trump);background:rgba(0,229,255,.08);}
+.toggle-off{border-color:var(--border);color:var(--text-dim);}
+.wizard-counters{display:flex;gap:.75rem;font-size:.8rem;color:var(--text-dim);}
+.wiz-count{padding:.2rem .5rem;border-radius:6px;background:rgba(155,89,182,.1);border:1px solid rgba(155,89,182,.3);color:var(--wizard-color);}
+.over-under-badge{padding:.2rem .6rem;border-radius:999px;font-size:.78rem;font-weight:600;}
+.over{background:rgba(231,76,60,.15);border:1px solid var(--red-light);color:var(--red-light);}
+.under{background:rgba(39,174,96,.15);border:1px solid var(--green);color:var(--green);}
+.exact{background:rgba(201,168,76,.15);border:1px solid var(--gold);color:var(--gold);}
+
+.game-body{flex:1;display:grid;grid-template-columns:170px 1fr 170px;padding:.75rem;gap:.75rem;overflow:auto;}
+@media(max-width:700px){.game-body{grid-template-columns:1fr;}.side-panel{display:none;}}
+
+/* ── SIDE PANELS ── */
+.side-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:.85rem;overflow-y:auto;max-height:calc(100vh - 110px);}
+.side-panel h3{font-family:'Cinzel Decorative',serif;font-size:.75rem;color:var(--gold-dim);letter-spacing:.1em;margin-bottom:.65rem;text-transform:uppercase;}
+.score-row{display:flex;justify-content:space-between;align-items:center;padding:.45rem .3rem;border-bottom:1px solid rgba(46,46,74,.5);border-radius:4px;transition:background .15s;font-size:.9rem;}
+.score-row.active-turn{background:rgba(201,168,76,.1);}
+.score-row .p-name{color:var(--text-mid);max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.score-row .p-score{color:var(--gold);font-weight:600;}
+.score-row.is-dead .p-name,.score-row.is-dead .p-score{color:var(--dead-color);}
+.turn-arrow{color:var(--gold);margin-right:3px;animation:pulse 1s ease-in-out infinite;}
+.target-star{color:var(--target-color);margin-left:3px;font-size:.9rem;}
+.bid-row{display:flex;justify-content:space-between;padding:.35rem .3rem;border-bottom:1px solid rgba(46,46,74,.4);font-size:.88rem;border-radius:4px;transition:background .15s;}
+.bid-row.active-turn{background:rgba(201,168,76,.1);}
+.bid-row .p-name{color:var(--text-mid);}
+.bid-val{color:var(--gold);min-width:18px;text-align:center;}
+.tricks-val{color:var(--green);min-width:18px;text-align:center;}
+
+/* ── CENTER ── */
+.center-area{display:flex;flex-direction:column;align-items:center;gap:.5rem;}
+
+/* ── TABLE VIEW ── */
+.table-container{position:relative;width:100%;max-width:500px;height:280px;}
+.table-oval{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:220px;height:130px;border:2px solid var(--border);border-radius:50%;background:rgba(18,18,26,.8);}
+.table-trick-cards{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-wrap:wrap;gap:4px;justify-content:center;align-items:center;max-width:200px;}
+.nameplate{position:absolute;transform:translate(-50%,-50%);background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:.3rem .6rem;text-align:center;min-width:80px;transition:all .25s;white-space:nowrap;}
+.nameplate.active-turn{border-color:var(--gold);box-shadow:0 0 16px rgba(201,168,76,.5),0 0 6px rgba(201,168,76,.3);animation:glow 1.2s ease-in-out infinite;}
+.nameplate.is-dead{border-color:var(--dead-color);opacity:.8;}
+.nameplate .np-name{font-size:.8rem;color:var(--text-mid);max-width:80px;overflow:hidden;text-overflow:ellipsis;}
+.nameplate .np-score{font-size:.75rem;color:var(--gold);font-weight:600;}
+.nameplate .np-bid{font-size:.7rem;color:var(--text-dim);}
+.nameplate.is-dead .np-name,.nameplate.is-dead .np-score{color:var(--dead-color);}
+.nameplate .np-target{color:var(--target-color);font-size:.7rem;}
+.nameplate .np-queue{font-size:.65rem;color:var(--jester-color);}
+
+/* ── STATUS ── */
+.status-area{text-align:center;min-height:36px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;}
+.status-main{font-size:1rem;color:var(--gold-light);}
+.over-under-msg{font-size:.9rem;font-weight:600;padding:.2rem .8rem;border-radius:8px;margin-top:.3rem;}
+
+/* ── BID PANEL ── */
+.bid-panel{background:var(--surface);border:1px solid var(--gold-dim);border-radius:var(--radius);padding:.8rem 1rem;display:none;width:100%;max-width:480px;box-shadow:0 4px 20px rgba(0,0,0,.4);}
+.bid-panel.visible{display:block;}
+.bid-panel-title{font-family:'Cinzel Decorative',serif;font-size:.82rem;color:var(--gold);margin-bottom:.4rem;}
+.bid-panel-info{font-size:.82rem;color:var(--text-mid);margin-bottom:.5rem;}
+.bid-chips{display:flex;flex-wrap:wrap;gap:.35rem;}
+.bid-chip{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--border);background:var(--card-bg);color:var(--text);font-family:'Crimson Pro',serif;font-size:1rem;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;}
+.bid-chip:hover{border-color:var(--gold);color:var(--gold);}
+.bid-chip.forbidden{opacity:.25;cursor:not-allowed;pointer-events:none;}
+
+/* ── HAND ── */
+.hand-area{width:100%;padding:.75rem 0 .4rem;border-top:1px solid var(--border);}
+.hand-label{font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.4rem;text-align:center;}
+.hand-cards{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:center;}
+
+/* ── CARD ── */
+.card{width:var(--card-w);height:var(--card-h);border-radius:7px;border:1.5px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:transform .15s,box-shadow .15s,border-color .15s;user-select:none;font-family:'Crimson Pro',serif;font-weight:600;background:var(--card-bg);flex-shrink:0;}
+.card:hover{transform:translateY(-8px);box-shadow:0 12px 30px rgba(0,0,0,.5);}
+.card.disabled{cursor:default;opacity:.45;}
+.card.disabled:hover,.card.not-interactive:hover{transform:none;box-shadow:none;}
+.card.not-interactive{cursor:default;}
+.card.queue-highlight{border-color:var(--jester-color);box-shadow:0 0 10px rgba(230,126,22,.4);}
+.card.suit-hearts,.card.suit-diamonds{color:var(--red-light);}
+.card.suit-clubs,.card.suit-spades{color:#ddd;}
+.card.type-wizard{background:linear-gradient(135deg,#1a0a2e,#2d1b4e);border-color:var(--wizard-color);color:var(--wizard-color);}
+.card.type-jester{background:linear-gradient(135deg,#1a0f00,#2e1e00);border-color:var(--jester-color);color:var(--jester-color);}
+.card.is-super-trump{border-color:var(--super-trump)!important;box-shadow:0 0 12px rgba(0,229,255,.3);}
+.card .card-value{font-size:1rem;line-height:1;}
+.card .card-suit-icon{font-size:1.3rem;line-height:1;}
+.card .card-special{font-size:.62rem;letter-spacing:.05em;text-transform:uppercase;}
+.card .card-variant{font-size:.78rem;font-weight:700;margin-top:2px;}
+.card .super-badge{position:absolute;top:3px;right:4px;font-size:.52rem;color:var(--super-trump);}
+
+/* Queue display */
+.queue-area{width:100%;max-width:480px;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;min-height:24px;}
+.queue-label{font-size:.75rem;color:var(--jester-color);letter-spacing:.1em;text-transform:uppercase;margin-right:.25rem;}
+.queue-card-mini{display:inline-flex;align-items:center;gap:.2rem;padding:.2rem .5rem;border-radius:6px;border:1px solid var(--jester-color);font-size:.8rem;background:rgba(230,126,22,.08);color:var(--text);}
+
+/* ── MODALS ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;align-items:center;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:2rem;width:100%;max-width:420px;position:relative;overflow:hidden;}
+.modal::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);}
+.modal h2{font-family:'Cinzel Decorative',serif;font-size:1.1rem;color:var(--gold);margin-bottom:1rem;}
+.suit-grid{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin:1rem 0;}
+.suit-btn{padding:.8rem;border-radius:8px;border:1.5px solid var(--border);background:var(--card-bg);cursor:pointer;font-family:'Crimson Pro',serif;font-size:1.1rem;display:flex;align-items:center;justify-content:center;gap:.4rem;transition:all .15s;}
+.suit-btn:hover{border-color:var(--gold);}
+.suit-btn.hearts,.suit-btn.diamonds{color:var(--red-light);}
+.suit-btn.clubs,.suit-btn.spades{color:#ddd;}
+
+/* Round end */
+.results-table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.9rem;}
+.results-table th{color:var(--text-dim);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;padding:.35rem;border-bottom:1px solid var(--border);text-align:left;}
+.results-table td{padding:.35rem;border-bottom:1px solid rgba(46,46,74,.4);}
+.delta-pos{color:var(--green);} .delta-neg{color:var(--red-light);}
+.death-badge,.revive-badge{display:inline-block;font-size:.6rem;padding:1px 5px;border-radius:999px;text-transform:uppercase;letter-spacing:.04em;margin-left:3px;}
+.death-badge{background:var(--red);color:white;}
+.revive-badge{background:var(--green);color:white;}
+
+/* Game end */
+.podium{display:flex;flex-direction:column;gap:.5rem;margin:1rem 0;}
+.podium-row{display:flex;align-items:center;gap:1rem;padding:.55rem .9rem;border-radius:8px;background:var(--card-bg);border:1px solid var(--border);}
+.podium-rank{font-family:'Cinzel Decorative',serif;font-size:1.1rem;color:var(--text-dim);width:2rem;text-align:center;}
+.podium-row:nth-child(1) .podium-rank{color:#ffd700;}
+.podium-row:nth-child(2) .podium-rank{color:#c0c0c0;}
+.podium-row:nth-child(3) .podium-rank{color:#cd7f32;}
+.podium-name{flex:1;font-size:1rem;}
+.podium-score{color:var(--gold);font-weight:600;}
+.podium-row.is-dead .podium-name,.podium-row.is-dead .podium-score{color:var(--dead-color);}
+.winner-banner{text-align:center;font-family:'Cinzel Decorative',serif;font-size:1rem;color:var(--gold-light);margin-bottom:1rem;text-shadow:0 0 20px rgba(201,168,76,.4);}
+
+/* Stats modal */
+.stats-table{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:.5rem;}
+.stats-table th{color:var(--text-dim);font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;padding:.3rem .4rem;border-bottom:1px solid var(--border);text-align:center;}
+.stats-table th:first-child{text-align:left;}
+.stats-table td{padding:.3rem .4rem;border-bottom:1px solid rgba(46,46,74,.4);text-align:center;color:var(--text-mid);}
+.stats-table td:first-child{text-align:left;color:var(--text);}
+.stats-btn{position:fixed;bottom:1rem;left:1rem;z-index:50;width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;}
+.stats-btn:hover{border-color:var(--gold);color:var(--gold);}
+
+/* Notifications */
+.notif-area{position:fixed;bottom:1rem;right:1rem;z-index:200;display:flex;flex-direction:column;gap:.5rem;pointer-events:none;}
+.notif{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--gold);padding:.55rem .9rem;border-radius:8px;font-size:.88rem;animation:slideIn .3s ease,fadeOut .5s ease 2.5s forwards;max-width:280px;}
+.notif.error{border-left-color:var(--red-light);}
+.notif.death{border-left-color:var(--dead-color);}
+.notif.revival{border-left-color:var(--super-trump);}
+.notif.steal{border-left-color:var(--target-color);}
+
+@keyframes slideIn{from{transform:translateX(40px);opacity:0;}to{transform:translateX(0);opacity:1;}}
+@keyframes fadeOut{to{opacity:0;transform:translateX(40px);}}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+@keyframes glow{0%,100%{box-shadow:0 0 16px rgba(201,168,76,.5),0 0 6px rgba(201,168,76,.3);}50%{box-shadow:0 0 24px rgba(201,168,76,.8),0 0 10px rgba(201,168,76,.5);}}
+</style>
+</head>
+<body>
+
+<!-- LOBBY -->
+<div id="lobby-screen" class="screen active">
+  <div class="logo"><h1>WIZARD</h1><p>Custom Edition</p></div>
+  <div class="lobby-box">
+    <div class="tab-row">
+      <button class="tab-btn active" onclick="switchTab('create')">Create Room</button>
+      <button class="tab-btn" onclick="switchTab('join')">Join Room</button>
+    </div>
+    <div id="tab-create" class="tab-content active">
+      <div class="field"><label>Your Name</label><input id="create-name" type="text" placeholder="Enter your name" maxlength="20"/></div>
+      <button class="btn" onclick="createRoom()">Create Room</button>
+      <div class="error-msg" id="create-error"></div>
+    </div>
+    <div id="tab-join" class="tab-content">
+      <div class="field"><label>Your Name</label><input id="join-name" type="text" placeholder="Enter your name" maxlength="20"/></div>
+      <div class="field"><label>Room Code</label><input id="join-code" type="text" placeholder="5-letter code" maxlength="5" style="text-transform:uppercase;letter-spacing:.2em;font-family:'Times New Roman',serif;"/></div>
+      <button class="btn" onclick="joinRoom()">Join Room</button>
+      <div class="error-msg" id="join-error"></div>
+    </div>
+  </div>
+</div>
+
+<!-- WAITING -->
+<div id="waiting-screen" class="screen">
+  <div class="logo" style="margin-bottom:1rem;"><h1 style="font-size:2rem;">WIZARD</h1></div>
+  <p style="color:var(--text-dim);letter-spacing:.15em;text-transform:uppercase;font-size:.85rem;">Room Code</p>
+  <div class="room-code-display" id="room-code-display">—</div>
+  <p style="color:var(--text-dim);font-size:.9rem;margin-bottom:1rem;">Share this code with your friends</p>
+  <div class="player-list" id="waiting-player-list"></div>
+  <div class="rounds-selector" id="rounds-selector" style="display:none;">
+    <h3>Number of Rounds</h3>
+    <div class="rounds-chips" id="rounds-chips"></div>
+  </div>
+  <div style="margin-top:1.5rem;display:flex;flex-direction:column;align-items:center;gap:.75rem;width:100%;max-width:300px;">
+    <button class="btn" id="start-btn" onclick="startGame()" style="display:none;">Start Game</button>
+    <p style="color:var(--text-dim);font-style:italic;font-size:.9rem;" id="waiting-status">Waiting for host to start...</p>
+  </div>
+</div>
+
+<!-- SEATING -->
+<div id="seating-screen" class="screen">
+  <div class="logo" style="margin-bottom:.5rem;"><h1 style="font-size:1.8rem;">Seating Draw</h1></div>
+  <p style="color:var(--text-dim);font-size:.9rem;margin-bottom:1rem;">Highest card deals first. Tiebreak by suit.</p>
+  <div class="seating-table" id="seating-table"></div>
+  <button class="btn" id="seating-confirm-btn" onclick="confirmSeating()" style="display:none;max-width:300px;margin-top:1rem;">Begin Game →</button>
+  <p style="color:var(--text-dim);font-style:italic;font-size:.9rem;" id="seating-status">Waiting for host...</p>
+</div>
+
+<!-- GAME -->
+<div id="game-screen" class="screen">
+  <div class="game-header">
+    <span class="game-title">WIZARD</span>
+    <div class="header-info">
+      <span id="header-round" style="color:var(--text-mid);">Round —</span>
+      <span id="header-trump" style="font-size:.82rem;"></span>
+      <span id="over-under-display"></span>
+      <div class="wizard-counters">
+        <span class="wiz-count" id="wiz-total">🧙 — in game</span>
+        <span class="wiz-count" id="wiz-round">— this round</span>
+      </div>
+      <span class="toggle-indicator toggle-off" id="toggle-display">Toggle OFF</span>
+    </div>
+  </div>
+  <div class="game-body">
+    <div class="side-panel">
+      <h3>Scores</h3>
+      <div id="scores-list"></div>
+    </div>
+    <div class="center-area">
+      <div class="status-area" id="status-area"></div>
+      <div class="bid-panel" id="bid-panel">
+        <div class="bid-panel-title">Place Your Bid</div>
+        <div class="bid-panel-info" id="bid-panel-info"></div>
+        <div class="bid-chips" id="bid-chips"></div>
+        <div class="error-msg" id="bid-error"></div>
+      </div>
+      <div class="table-container" id="table-container">
+        <div class="table-oval"></div>
+        <div class="table-trick-cards" id="table-trick-cards"></div>
+      </div>
+      <div class="queue-area" id="queue-area"></div>
+      <div class="hand-area">
+        <div class="hand-label" id="hand-label">Your Hand</div>
+        <div class="hand-cards" id="hand-cards"></div>
+      </div>
+    </div>
+    <div class="side-panel">
+      <h3>Bids / Tricks</h3>
+      <div id="bids-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Trump Modal -->
+<div class="modal-overlay" id="trump-modal">
+  <div class="modal">
+    <h2>Choose Trump Suit</h2>
+    <p style="color:var(--text-mid);font-size:.9rem;">A Wizard was flipped — you must choose the trump suit.</p>
+    <div class="suit-grid">
+      <button class="suit-btn hearts" onclick="setTrump('hearts')">♥ Hearts</button>
+      <button class="suit-btn diamonds" onclick="setTrump('diamonds')">♦ Diamonds</button>
+      <button class="suit-btn clubs" onclick="setTrump('clubs')">♣ Clubs</button>
+      <button class="suit-btn spades" onclick="setTrump('spades')">♠ Spades</button>
+    </div>
+  </div>
+</div>
+
+<!-- Queue Select Modal -->
+<div class="modal-overlay" id="queue-modal">
+  <div class="modal">
+    <h2>⚔ Dishonorable Steal!</h2>
+    <p style="color:var(--text-mid);margin-bottom:1rem;" id="queue-modal-info">Choose a card from your hand to queue.</p>
+    <div class="hand-cards" id="queue-hand-cards"></div>
+  </div>
+</div>
+
+<!-- Deferred Queue Modal -->
+<div class="modal-overlay" id="deferred-queue-modal">
+  <div class="modal">
+    <h2>Deferred Queue</h2>
+    <p style="color:var(--text-mid);margin-bottom:1rem;" id="deferred-queue-info">You had a dishonorable steal last round with few cards left. Choose a card to queue before play begins.</p>
+    <div class="hand-cards" id="deferred-queue-hand"></div>
+  </div>
+</div>
+
+<!-- Round End Modal -->
+<div class="modal-overlay" id="round-modal">
+  <div class="modal" style="max-width:520px;">
+    <h2 id="round-modal-title">Round Over</h2>
+    <table class="results-table">
+      <thead><tr><th>Player</th><th>Bid</th><th>Won</th><th>Δ</th><th>Total</th></tr></thead>
+      <tbody id="round-results-body"></tbody>
+    </table>
+    <button class="btn" id="next-round-btn" onclick="nextRound()" style="display:none;">Next Round →</button>
+    <p style="color:var(--text-dim);font-style:italic;text-align:center;" id="next-round-waiting" style="display:none;">Waiting for dealer to start next round...</p>
+  </div>
+</div>
+
+<!-- Revival Modal -->
+<div class="modal-overlay" id="revival-modal">
+  <div class="modal">
+    <h2>⚡ Revival!</h2>
+    <p style="color:var(--text-mid);margin-bottom:1rem;" id="revival-text"></p>
+    <div class="field"><label>New Score for Revived Player</label><input id="revival-score-input" type="number" placeholder="New score"/></div>
+    <button class="btn" onclick="submitRevivalScore()">Confirm</button>
+    <div class="error-msg" id="revival-error"></div>
+  </div>
+</div>
+
+<!-- Game End Modal -->
+<div class="modal-overlay" id="game-end-modal">
+  <div class="modal" style="max-width:480px;">
+    <h2>Game Over</h2>
+    <div class="winner-banner" id="winner-banner"></div>
+    <div class="podium" id="final-podium"></div>
+  </div>
+</div>
+
+<!-- Stats Modal -->
+<div class="modal-overlay" id="stats-modal">
+  <div class="modal" style="max-width:560px;">
+    <h2>Statistics</h2>
+    <div id="stats-content" style="overflow-x:auto;"></div>
+    <button class="btn" onclick="closeModal('stats-modal')" style="margin-top:1rem;">Close</button>
+  </div>
+</div>
+
+<!-- Stats Button -->
+<button class="stats-btn" id="stats-btn" onclick="openModal('stats-modal')" style="display:none;" title="Statistics">📊</button>
+
+<div class="notif-area" id="notif-area"></div>
+
+<script>
+const socket = io();
+let myIndex = -1, myHand = [], gameState = null, prevRoundCount = 0;
+let cardPlayLocked = false;
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',(i===0&&tab==='create')||(i===1&&tab==='join')));
+  document.getElementById('tab-create').classList.toggle('active',tab==='create');
+  document.getElementById('tab-join').classList.toggle('active',tab==='join');
+}
+
+// ── LOBBY ─────────────────────────────────────────────────────────────────────
+function createRoom(){
+  const name=document.getElementById('create-name').value.trim();
+  if(!name)return setErr('create-error','Please enter your name');
+  socket.emit('create_room',{name});
+}
+function joinRoom(){
+  const name=document.getElementById('join-name').value.trim();
+  const code=document.getElementById('join-code').value.trim().toUpperCase();
+  if(!name)return setErr('join-error','Please enter your name');
+  if(code.length<2)return setErr('join-error','Please enter room code');
+  socket.emit('join_room',{name,code});
+}
+function startGame(){socket.emit('start_game');}
+function confirmSeating(){socket.emit('confirm_seating');}
+
+socket.on('room_created',({code})=>{document.getElementById('room-code-display').textContent=code;});
+socket.on('error',(msg)=>{
+  showNotif(msg,'error');
+  ['create-error','join-error','bid-error','revival-error'].forEach(id=>setErr(id,msg));
+});
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+socket.on('game_state',(state)=>{
+  if(gameState&&state.roundScores.length>prevRoundCount){
+    const last=state.roundScores[state.roundScores.length-1];
+    if(last){
+      last.forEach(r=>{
+        const p=state.players[r.playerIndex];
+        if(r.deathEvent==='died')showNotif(`${p.name} hit 330 and died!`,'death');
+        if(r.deathEvent==='revived')showNotif(`${p.name} was revived!`,'revival');
+      });
+    }
+    prevRoundCount=state.roundScores.length;
+  }
+
+  // Dishonorable steal notification
+  if(state.lastDishonorableSteal&&(!gameState||!gameState.lastDishonorableSteal||
+    gameState.lastDishonorableSteal.playerIndex!==state.lastDishonorableSteal.playerIndex||
+    gameState.currentTrick.length!==state.currentTrick.length)){
+    showNotif(`⚔ Dishonorable steal by ${state.lastDishonorableSteal.playerName}!`,'steal');
+  }
+
+  gameState=state;
+  myIndex=state.myIndex;
+  myHand=state.myHand||[];
+  cardPlayLocked=false;
+
+  if(state.state==='lobby'){showScreen('waiting');renderWaiting(state);}
+  else if(state.state==='seating'){showScreen('seating');renderSeating(state);}
+  else{
+    showScreen('game');
+    document.getElementById('stats-btn').style.display='flex';
+    renderGame(state);
+    renderStats(state);
+  }
+});
+
+function showScreen(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(name+'-screen').classList.add('active');
+}
+
+// ── WAITING ───────────────────────────────────────────────────────────────────
+function renderWaiting(state){
+  if(state.code)document.getElementById('room-code-display').textContent=state.code;
+  const list=document.getElementById('waiting-player-list');
+  list.innerHTML=state.players.map((p,i)=>`<div class="player-item"><div class="player-dot"></div><span>${escHtml(p.name)}${i===0?' <span style="color:var(--gold-dim);font-size:.8rem;">(host)</span>':''}</span></div>`).join('');
+  const isHost=myIndex===0,n=state.players.length;
+  const maxRounds=Math.floor(120/Math.max(n,1));
+  const roundsSel=document.getElementById('rounds-selector');
+  if(isHost&&n>=2){
+    roundsSel.style.display='block';
+    const sel=state.numRounds||maxRounds;
+    document.getElementById('rounds-chips').innerHTML=Array.from({length:maxRounds},(_,i)=>i+1).map(r=>`<button class="round-chip ${r===sel?'selected':''}" onclick="setNumRounds(${r})">${r}</button>`).join('');
+  }else{roundsSel.style.display='none';}
+  const startBtn=document.getElementById('start-btn'),waitStatus=document.getElementById('waiting-status');
+  if(isHost&&n>=2){startBtn.style.display='block';startBtn.textContent=`Start Game (${state.numRounds||maxRounds} rounds)`;waitStatus.style.display='none';}
+  else{startBtn.style.display='none';waitStatus.style.display='block';waitStatus.textContent=n<2?'Waiting for more players...':'Waiting for host to start...';}
+}
+function setNumRounds(n){socket.emit('set_num_rounds',{numRounds:n});}
+
+// ── SEATING ───────────────────────────────────────────────────────────────────
+function renderSeating(state){
+  const table=document.getElementById('seating-table');
+  const cards=state.seatingCards||[];
+  table.innerHTML=cards.map((sc,i)=>`
+    <div class="seating-row">
+      <span class="seating-rank">${i+1}${i===0?' 🃏':''}</span>
+      <span class="seating-name">${escHtml(sc.player)}</span>
+      <span class="seating-card">${cardLabel(sc.card)}</span>
+      ${i===0?'<span style="color:var(--gold);font-size:.8rem;margin-left:.5rem;">Dealer</span>':''}
+    </div>`).join('');
+  const btn=document.getElementById('seating-confirm-btn'),st=document.getElementById('seating-status');
+  if(myIndex===0){btn.style.display='block';st.style.display='none';}
+  else{btn.style.display='none';st.style.display='block';}
+}
+
+// ── GAME RENDER ───────────────────────────────────────────────────────────────
+function renderGame(state){
+  renderHeader(state);
+  renderSidePanels(state);
+  renderTable(state);
+  renderStatus(state);
+  renderBidPanel(state);
+  renderHand(state);
+  renderQueue(state);
+  handleModals(state);
+}
+
+function renderHeader(state){
+  document.getElementById('header-round').textContent=`Round ${state.currentRound} / ${state.numRounds}`;
+  const trumpDiv=document.getElementById('header-trump');
+  if(state.trumpSuit==='dealer_choice')trumpDiv.innerHTML=`<span style="color:var(--wizard-color)">Wizard flipped</span>`;
+  else if(state.trumpSuit)trumpDiv.innerHTML=`Trump: ${suitIcon(state.trumpSuit)} ${capitalize(state.trumpSuit)}`;
+  else if(state.trumpCard)trumpDiv.innerHTML=`<span style="color:var(--text-dim)">No trump</span>`;
+  else trumpDiv.innerHTML='';
+  if(state.superTrump)trumpDiv.innerHTML+=` <span style="color:var(--super-trump)">⚡${cardLabel(state.superTrump)}</span>`;
+
+  // Over/under
+  const ouDiv=document.getElementById('over-under-display');
+  if(state.state==='playing'||state.state==='bidding'&&Object.keys(state.bids||{}).length>0){
+    if(state.overUnder!==undefined&&state.overUnder!==null&&(state.state==='playing'||state.state==='round_end')){
+      const ou=state.overUnder;
+      if(ou>0)ouDiv.innerHTML=`<span class="over-under-badge over">+${ou} over</span>`;
+      else if(ou<0)ouDiv.innerHTML=`<span class="over-under-badge under">${ou} under</span>`;
+      else ouDiv.innerHTML=`<span class="over-under-badge exact">Exact!</span>`;
+    }else ouDiv.innerHTML='';
+  }else ouDiv.innerHTML='';
+
+  document.getElementById('wiz-total').textContent=`🧙 ${state.totalWizards||0} in game`;
+  document.getElementById('wiz-round').textContent=`${state.roundWizardsPlayed||0} this round`;
+  const tog=document.getElementById('toggle-display');
+  tog.textContent=`Toggle ${state.toggleState?'ON':'OFF'}`;
+  tog.className=`toggle-indicator ${state.toggleState?'toggle-on':'toggle-off'}`;
+}
+
+function renderSidePanels(state){
+  const isBidding=state.state==='bidding';
+  const isPlaying=['playing','queue_select'].includes(state.state);
+  document.getElementById('scores-list').innerHTML=state.players.map((p,i)=>{
+    const isActive=(isBidding||isPlaying)&&i===state.currentPlayerIndex;
+    const scoreDisplay=p.dead?`:( ${p.score}`:p.score;
+    return `<div class="score-row ${p.dead?'is-dead':''} ${isActive?'active-turn':''}">
+      <span class="p-name">${isActive?'<span class="turn-arrow">▶</span>':''}${escHtml(p.name)}${p.dead?'<span style="color:var(--dead-color);font-size:.65rem;"> ✝</span>':''}${state.target===i?'<span class="target-star">🎯</span>':''}</span>
+      <span class="p-score">${scoreDisplay}</span></div>`;
+  }).join('');
+  document.getElementById('bids-list').innerHTML=state.players.map((p,i)=>{
+    const bid=state.bids?state.bids[i]:undefined;
+    const tricks=state.tricks?(state.tricks[i]||0):0;
+    const isActive=(isBidding||isPlaying)&&i===state.currentPlayerIndex;
+    return `<div class="bid-row ${isActive?'active-turn':''}">
+      <span class="p-name">${isActive?'▶ ':''}${escHtml(p.name)}</span>
+      <span class="bid-val">${bid!==undefined?bid:'—'}</span>
+      <span class="tricks-val">${tricks}</span></div>`;
+  }).join('');
+}
+
+// ── TABLE VIEW ────────────────────────────────────────────────────────────────
+function renderTable(state){
+  const container=document.getElementById('table-container');
+  const n=state.players.length;
+  // Remove old nameplates
+  container.querySelectorAll('.nameplate').forEach(e=>e.remove());
+
+  const W=container.offsetWidth||460,H=280;
+  const cx=W/2,cy=H/2;
+  const rx=cx-55,ry=cy-55;
+
+  state.players.forEach((p,i)=>{
+    // Position: player at myIndex goes to bottom center, others clockwise
+    const relIdx=(i-myIndex+n)%n;
+    // angle: bottom=90deg, going clockwise
+    const angle=(Math.PI/2)+relIdx*(2*Math.PI/n);
+    const x=cx+rx*Math.cos(angle);
+    const y=cy+ry*Math.sin(angle);
+
+    const isBidding=state.state==='bidding';
+    const isPlaying=['playing','queue_select'].includes(state.state);
+    const isActive=(isBidding||isPlaying)&&i===state.currentPlayerIndex;
+    const myQueue=state.queues?state.queues[i]:[];
+    const scoreDisplay=p.dead?`:( ${p.score}`:p.score;
+    const bid=state.bids?state.bids[i]:undefined;
+    const tricks=state.tricks?(state.tricks[i]||0):0;
+
+    const plate=document.createElement('div');
+    plate.className=`nameplate${isActive?' active-turn':''}${p.dead?' is-dead':''}`;
+    plate.style.left=x+'px';
+    plate.style.top=y+'px';
+    plate.innerHTML=`
+      <div class="np-name">${escHtml(p.name)}${state.target===i?' <span class="np-target">🎯</span>':''}${p.dead?' ✝':''}</div>
+      <div class="np-score">${scoreDisplay}</div>
+      ${bid!==undefined?`<div class="np-bid">${bid} bid / ${tricks} won</div>`:''}
+      ${myQueue&&myQueue.length>0?`<div class="np-queue">Queue: ${myQueue.length}</div>`:''}
+    `;
+    container.appendChild(plate);
+  });
+
+  // Trick cards on table
+  const trickArea=document.getElementById('table-trick-cards');
+  if(!state.currentTrick||state.currentTrick.length===0){
+    trickArea.innerHTML='';
+  }else{
+    trickArea.innerHTML=state.currentTrick.map(play=>{
+      const card=play.card;
+      return renderCardHTML(card,state.superTrump,false,false,null,false,true);
+    }).join('');
+  }
+}
+
+function renderStatus(state){
+  const area=document.getElementById('status-area');
+  const cp=state.players?state.players[state.currentPlayerIndex]:null;
+  let html='';
+  if(state.state==='bidding'&&state.currentPlayerIndex!==myIndex){
+    html=`<span class="status-main">Waiting for <strong>${escHtml(cp?.name)}</strong> to bid</span>`;
+  }else if(state.state==='playing'&&state.currentPlayerIndex!==myIndex){
+    html=`<span class="status-main">Waiting for <strong>${escHtml(cp?.name)}</strong> to play</span>`;
+  }else if(state.state==='queue_select'&&state.dishonorablePending){
+    const stealer=state.players[state.dishonorablePending.playerIndex];
+    if(state.dishonorablePending.playerIndex===myIndex){
+      html=`<span class="status-main" style="color:var(--target-color)">Choose a card to queue (dishonorable steal!)</span>`;
+    }else{
+      html=`<span class="status-main">Waiting for <strong>${escHtml(stealer?.name)}</strong> to queue a card</span>`;
+    }
+  }
+  area.innerHTML=html;
+}
+
+function renderBidPanel(state){
+  const panel=document.getElementById('bid-panel');
+  const isMyBidTurn=state.state==='bidding'&&state.currentPlayerIndex===myIndex&&(state.bids?state.bids[myIndex]===undefined:true);
+  if(!isMyBidTurn){panel.classList.remove('visible');return;}
+  panel.classList.add('visible');
+  const round=state.currentRound,isDealer=myIndex===state.dealerIndex;
+  const otherSum=Object.entries(state.bids||{}).filter(([k])=>parseInt(k)!==myIndex).reduce((s,[,v])=>s+v,0);
+  const forbiddenBid=isDealer?(round-otherSum):-999;
+  const info=document.getElementById('bid-panel-info');
+  if(isDealer){
+    if(forbiddenBid<0||forbiddenBid>round)info.textContent=`Round ${round} — It's already over. Bid whatever you want.`;
+    else info.textContent=`Round ${round} — You cannot bid ${forbiddenBid}`;
+  }else info.textContent=`Round ${round}`;
+  const chips=document.getElementById('bid-chips');
+  chips.innerHTML=Array.from({length:round+1},(_,b)=>`<button class="bid-chip ${b===forbiddenBid?'forbidden':''}" onclick="placeBid(${b})">${b}</button>`).join('');
+  setErr('bid-error','');
+}
+
+function renderHand(state){
+  const area=document.getElementById('hand-cards');
+  const label=document.getElementById('hand-label');
+  const isMyPlayTurn=state.state==='playing'&&state.currentPlayerIndex===myIndex;
+  const isQueueSelect=state.state==='queue_select'&&state.dishonorablePending&&state.dishonorablePending.playerIndex===myIndex;
+
+  label.textContent=isMyPlayTurn?'▶ Your Turn — Play a Card':isQueueSelect?'Choose a card to queue':'Your Hand';
+
+  const myQueue=(state.queues&&state.queues[myIndex])||[];
+  const forcedQueueCard=myQueue.length>0&&isMyPlayTurn?myQueue[0]:null;
+  const forcedIsPlayable=forcedQueueCard?isValidClientPlay(forcedQueueCard,state.currentTrick||[]):false;
+
+  area.innerHTML=myHand.map((card,i)=>{
+    if(isQueueSelect){
+      return renderCardHTML(card,null,false,true,i,true,false,()=>`selectQueueCard(${i})`);
+    }
+    if(!isMyPlayTurn)return renderCardHTML(card,state.superTrump,false,false,null,false,false);
+    const valid=isValidClientPlay(card,state.currentTrick||[]);
+    // If forced queue card is playable, only that card is clickable
+    const clickable=forcedIsPlayable?(cardsMatch(card,forcedQueueCard)):valid;
+    const isForced=forcedIsPlayable&&cardsMatch(card,forcedQueueCard);
+    return renderCardHTML(card,state.superTrump,!clickable,clickable,i,true,false,null,isForced);
+  }).join('');
+}
+
+function renderQueue(state){
+  const area=document.getElementById('queue-area');
+  const myQueue=(state.queues&&state.queues[myIndex])||[];
+  if(myQueue.length===0){area.innerHTML='';return;}
+  area.innerHTML=`<span class="queue-label">Queue:</span>`+myQueue.map(c=>`<span class="queue-card-mini">${cardLabel(c)}</span>`).join('');
+}
+
+// ── CARD RENDERER ─────────────────────────────────────────────────────────────
+function renderCardHTML(card,superTrump,disabled,clickable,idx,isMyTurn,showSuperBadge,customOnclick,isForced){
+  const isSuper=superTrump&&card.type===superTrump.type&&card.suit===superTrump.suit&&card.value===superTrump.value;
+  const classes=['card',`type-${card.type}`,card.type==='normal'?`suit-${card.suit}`:'',isSuper?'is-super-trump':'',disabled?'disabled':'',(!clickable&&!disabled)?'not-interactive':'',isForced?'queue-highlight':''].filter(Boolean).join(' ');
+  let onclick='';
+  if(customOnclick)onclick=`onclick="${customOnclick()}"`;
+  else if(clickable&&idx!==null&&isMyTurn)onclick=`onclick="playCard(${idx})"`;
+  const superBadge=(isSuper&&showSuperBadge)?`<span class="super-badge">⚡ST</span>`:'';
+  let inner='';
+  if(card.type==='normal'){inner=`<div class="card-value">${cardValueLabel(card.value)}</div><div class="card-suit-icon">${suitIcon(card.suit)}</div>`;}
+  else if(card.type==='wizard'){inner=`<div class="card-special">Wizard</div><div class="card-variant">${wizardVariant(card.suit)}</div>`;}
+  else{inner=`<div class="card-special">Jester</div><div class="card-variant">${jesterVariant(card.suit)}</div>`;}
+  return `<div class="${classes}" ${onclick}>${superBadge}${inner}</div>`;
+}
+
+// ── MODALS ────────────────────────────────────────────────────────────────────
+function handleModals(state){
+  // Trump
+  if(state.trumpSuit==='dealer_choice'&&myIndex===state.dealerIndex&&state.state==='waiting_trump')openModal('trump-modal');
+  else closeModal('trump-modal');
+  // Queue select
+  if(state.state==='queue_select'&&state.dishonorablePending&&state.dishonorablePending.playerIndex===myIndex){
+    document.getElementById('queue-hand-cards').innerHTML=myHand.map((c,i)=>renderCardHTML(c,null,false,true,i,true,false,()=>`selectQueueCard(${i})`)).join('');
+    openModal('queue-modal');
+  }else closeModal('queue-modal');
+  // Deferred queue
+  if(state.state==='deferred_queue'&&state.deferredQueues&&state.deferredQueues.length>0&&state.deferredQueues[0].playerIndex===myIndex){
+    document.getElementById('deferred-queue-hand').innerHTML=myHand.map((c,i)=>renderCardHTML(c,null,false,true,i,true,false,()=>`selectDeferredQueue(${i})`)).join('');
+    openModal('deferred-queue-modal');
+  }else closeModal('deferred-queue-modal');
+  // Round end
+  if(state.state==='round_end')openRoundEndModal(state);
+  else closeModal('round-modal');
+  // Revival
+  if(state.state==='awaiting_revival'&&myIndex===state.dealerIndex&&state.pendingRevival)openRevivalModal(state);
+  else closeModal('revival-modal');
+  // Game end
+  if(state.state==='game_end')openGameEndModal(state);
+}
+
+function openModal(id){document.getElementById(id).classList.add('open');}
+function closeModal(id){document.getElementById(id).classList.remove('open');}
+
+function openRoundEndModal(state){
+  const last=state.roundScores[state.roundScores.length-1];
+  if(!last)return;
+  document.getElementById('round-modal-title').textContent=`Round ${state.currentRound} Results`;
+  document.getElementById('round-results-body').innerHTML=last.map(r=>{
+    const p=state.players[r.playerIndex];
+    const deadLabel=r.dead&&r.deathEvent!=='revived'?' <span style="color:var(--dead-color)">✝</span>':'';
+    const scoreDisplay=r.dead?`:( ${r.newScore}`:r.newScore;
+    const targetBadge=state.target===r.playerIndex?` <span style="color:var(--target-color);font-size:.7rem;">🎯</span>`:'';
+    return `<tr>
+      <td style="${r.dead?'color:var(--dead-color)':''}">${escHtml(p.name)}${deadLabel}${targetBadge}${r.deathEvent==='died'?'<span class="death-badge">died</span>':''}${r.deathEvent==='revived'?'<span class="revive-badge">revived</span>':''}</td>
+      <td>${r.bid}</td><td>${r.won}</td>
+      <td class="${r.delta>=0?'delta-pos':'delta-neg'}">${r.delta>=0?'+':''}${r.delta}</td>
+      <td style="${r.dead?'color:var(--dead-color)':''}">${scoreDisplay}</td></tr>`;
+  }).join('');
+  const isLast=state.currentRound>=state.numRounds;
+  document.getElementById('next-round-btn').style.display=(!isLast&&myIndex===state.dealerIndex)?'block':'none';
+  document.getElementById('next-round-waiting').style.display=(!isLast&&myIndex!==state.dealerIndex)?'block':'none';
+  openModal('round-modal');
+}
+
+function openRevivalModal(state){
+  const {queue,current}=state.pendingRevival;
+  document.getElementById('revival-text').textContent=`${state.players[queue[current]].name} hit 330 again — revived! Enter their new score.`;
+  document.getElementById('revival-score-input').value='';
+  setErr('revival-error','');
+  openModal('revival-modal');
+}
+
+function openGameEndModal(state){
+  const ranking=state.finalRanking||[];
+  const winner=ranking.find(p=>!p.dead)||ranking[0];
+  document.getElementById('winner-banner').textContent=winner?`${winner.name} wins with ${winner.score} points!`:'';
+  const medals=['1st','2nd','3rd','4th','5th','6th','7th','8th'];
+  document.getElementById('final-podium').innerHTML=ranking.map((p,i)=>{
+    const scoreDisplay=p.dead?`:( ${p.score}`:p.score;
+    return `<div class="podium-row ${p.dead?'is-dead':''}"><div class="podium-rank">${medals[i]||i+1}</div><div class="podium-name">${escHtml(p.name)}${p.dead?' ✝':''}</div><div class="podium-score">${scoreDisplay}</div></div>`;
+  }).join('');
+  openModal('game-end-modal');
+}
+
+function renderStats(state){
+  if(!state.stats)return;
+  const players=state.players;
+  document.getElementById('stats-content').innerHTML=`
+    <table class="stats-table">
+      <thead><tr><th>Player</th><th>Fails</th><th>Wizards</th><th>Jesters</th><th>Super Trumps</th><th>Queues</th><th>Steals</th><th>Targeted</th><th>Target Fails</th></tr></thead>
+      <tbody>${players.map((p,i)=>{
+        const s=state.stats[i]||{};
+        return `<tr><td>${escHtml(p.name)}</td><td>${s.fails||0}</td><td>${s.wizards||0}</td><td>${s.jesters||0}</td><td>${s.superTrumps||0}</td><td>${s.queues||0}</td><td>${s.steals||0}</td><td>${s.targeted||0}</td><td>${s.targetFails||0}</td></tr>`;
+      }).join('')}</tbody>
+    </table>`;
+}
+
+// ── ACTIONS ───────────────────────────────────────────────────────────────────
+function placeBid(bid){socket.emit('place_bid',{bid});}
+function setTrump(suit){socket.emit('set_trump',{suit});closeModal('trump-modal');}
+function playCard(idx){
+  if(cardPlayLocked)return;
+  cardPlayLocked=true;
+  socket.emit('play_card',{cardIndex:idx});
+}
+function selectQueueCard(idx){socket.emit('select_queue_card',{cardIndex:idx});closeModal('queue-modal');}
+function selectDeferredQueue(idx){socket.emit('select_deferred_queue',{cardIndex:idx});closeModal('deferred-queue-modal');}
+function nextRound(){socket.emit('next_round');closeModal('round-modal');}
+function submitRevivalScore(){
+  const val=document.getElementById('revival-score-input').value;
+  if(val==='')return setErr('revival-error','Enter a score');
+  socket.emit('submit_revival_score',{score:parseInt(val)});
+  closeModal('revival-modal');
+}
+
+// ── CLIENT VALIDATION ─────────────────────────────────────────────────────────
+function isValidClientPlay(card,trick){
+  if(card.type==='wizard'||card.type==='jester')return true;
+  let ledSuit=null,locked=false;
+  for(const play of trick){
+    if(play.card.type==='wizard'){locked=true;ledSuit=null;break;}
+    if(play.card.type==='normal'){locked=true;ledSuit=play.card.suit;break;}
+  }
+  if(!locked||!ledSuit)return true;
+  const hasLedSuit=myHand.some(c=>c.type==='normal'&&c.suit===ledSuit);
+  if(!hasLedSuit)return true;
+  return card.type==='normal'&&card.suit===ledSuit;
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function suitIcon(s){return{hearts:'♥',diamonds:'♦',clubs:'♣',spades:'♠'}[s]||s;}
+function cardValueLabel(v){return{11:'J',12:'Q',13:'K',14:'A'}[v]||v;}
+function wizardVariant(s){return{star:'*',grape:'O',bee:'B',seahorse:'C'}[s]||s;}
+function jesterVariant(s){return{hex:'X',knight:'N',atlas:'A',dortmund:'D'}[s]||s;}
+function cardLabel(card){
+  if(!card)return'?';
+  if(card.type==='wizard')return`Wizard ${wizardVariant(card.suit)}`;
+  if(card.type==='jester')return`Jester ${jesterVariant(card.suit)}`;
+  return`${cardValueLabel(card.value)}${suitIcon(card.suit)}`;
+}
+function cardsMatch(a,b){return a&&b&&a.type===b.type&&a.suit===b.suit&&a.value===b.value;}
+function capitalize(s){return s?s[0].toUpperCase()+s.slice(1):'';}
+function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function setErr(id,msg){const el=document.getElementById(id);if(el)el.textContent=msg;}
+function showNotif(msg,type=''){
+  const el=document.createElement('div');
+  el.className=`notif ${type}`;el.textContent=msg;
+  document.getElementById('notif-area').appendChild(el);
+  setTimeout(()=>el.remove(),3200);
+}
+</script>
+</body>
+</html>
