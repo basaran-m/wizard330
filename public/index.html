@@ -303,6 +303,16 @@ input:focus{border-color:var(--gold-dim);}
         <div class="bid-sum-display" id="bid-sum-display"></div>
         <div class="error-msg" id="bid-error"></div>
       </div>
+      <div class="bid-panel" id="trump-panel" style="display:none;">
+        <div class="bid-panel-title">Choose Trump Suit</div>
+        <div class="bid-panel-info">A Wizard was flipped — you must choose the trump suit.</div>
+        <div class="suit-grid" style="margin-top:.5rem;">
+          <button class="suit-btn hearts" onclick="setTrump('hearts')">&#9829; Hearts</button>
+          <button class="suit-btn diamonds" onclick="setTrump('diamonds')">&#9830; Diamonds</button>
+          <button class="suit-btn clubs" onclick="setTrump('clubs')">&#9827; Clubs</button>
+          <button class="suit-btn spades" onclick="setTrump('spades')">&#9824; Spades</button>
+        </div>
+      </div>
       <div class="table-container" id="table-container">
         <div class="table-oval"></div>
         <div class="table-trick-cards" id="table-trick-cards"></div>
@@ -438,7 +448,7 @@ function joinRoom(){
 }
 function startGame(){socket.emit('start_game');}
 function confirmSeating(){socket.emit('confirm_seating');}
-function setTrump(suit){socket.emit('set_trump',{suit});closeModal('trump-modal');}
+function setTrump(suit){socket.emit('set_trump',{suit});}
 function placeBid(bid){socket.emit('place_bid',{bid});}
 function playCard(idx){socket.emit('play_card',{cardIndex:idx});}
 function selectQueueCard(idx){socket.emit('select_queue_card',{cardIndex:idx});closeModal('queue-modal');}
@@ -595,7 +605,7 @@ function renderHeader(state){
   const row=document.getElementById('wiz-suit-row');
   if(row){
     const suits=['star','grape','bee','seahorse'];
-    row.innerHTML=suits.map(s=>`<td>${sw[s]?(sw[s].length>=2?2:1):0}</td>`).join('');
+    row.innerHTML=suits.map(s=>`<td>${sw[s]?sw[s].confirmedDistinct:0}</td>`).join('');
   }
   const togEl=document.getElementById('left-toggle');
   togEl.innerHTML='';
@@ -761,8 +771,11 @@ function renderCardHTML(card, superTrump, disabled, clickable, idx, isMyTurn, ha
 
 // ── MODALS ────────────────────────────────────────────────────────────────────
 function handleModals(state){
-  if(state.trumpSuit==='dealer_choice'&&myIndex===state.dealerIndex&&state.state==='waiting_trump')openModal('trump-modal');
-  else closeModal('trump-modal');
+  const trumpPanel=document.getElementById('trump-panel');
+  if(trumpPanel){
+    const showTrump=state.trumpSuit==='dealer_choice'&&myIndex===state.dealerIndex&&state.state==='waiting_trump';
+    trumpPanel.style.display=showTrump?'block':'none';
+  }
   if(state.state==='queue_select'&&state.dishonorablePending&&state.dishonorablePending.playerIndex===myIndex){
     document.getElementById('queue-hand-cards').innerHTML=myHand.map((c,i)=>renderCardHTML(c,null,false,true,i,true,'selectQueueCard')).join('');
     openModal('queue-modal');
