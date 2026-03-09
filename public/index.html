@@ -408,6 +408,85 @@ input:focus{border-color:var(--gold-dim);}
   </div>
 </div>
 
+
+<!-- Stage 1 End / Stage 2 Opt-in -->
+<div class="modal-overlay" id="stage1-end-modal">
+  <div class="modal" style="max-width:520px;">
+    <h2 style="color:var(--gold);">Wizard — Stage 1 Complete</h2>
+    <div class="winner-banner" id="s1-winner-banner"></div>
+    <div class="podium" id="s1-podium"></div>
+    <div id="s1-host-btns" style="display:none;margin-top:1.5rem;display:flex;gap:1rem;flex-direction:column;">
+      <button class="btn" onclick="startStage2()">Play Дразів (Stage 2) →</button>
+      <button class="btn" style="border-color:var(--text-dim);color:var(--text-dim);" onclick="skipStage2()">End Game Here</button>
+    </div>
+    <p id="s1-waiting-msg" style="color:var(--text-dim);font-style:italic;text-align:center;margin-top:1rem;display:none;">Waiting for host to continue...</p>
+  </div>
+</div>
+
+<!-- Stage 2 Tiebreaker -->
+<div class="modal-overlay" id="s2-tiebreaker-modal">
+  <div class="modal" style="max-width:420px;">
+    <h2 style="color:var(--gold);">Tiebreaker — Stage 2 Dealer</h2>
+    <p style="color:var(--text-mid);margin-bottom:1rem;">Drawing cards to determine who deals Дразів...</p>
+    <div id="s2-tiebreaker-cards"></div>
+    <button class="btn" id="s2-tiebreaker-continue" onclick="s2TiebreakerContinue()" style="margin-top:1rem;display:none;">Continue to Дразів →</button>
+    <p id="s2-tiebreaker-waiting" style="color:var(--text-dim);font-style:italic;text-align:center;margin-top:1rem;display:none;">Waiting for host...</p>
+  </div>
+</div>
+
+<!-- Stage 2 Lobby (dealer picks n) -->
+<div class="modal-overlay" id="s2-lobby-modal">
+  <div class="modal" style="max-width:420px;">
+    <h2 style="color:var(--gold);">Дразів — Setup</h2>
+    <p style="color:var(--text-mid);margin-bottom:1rem;">Dealer: <span id="s2-dealer-name" style="color:var(--gold);"></span></p>
+    <div id="s2-dealer-controls" style="display:none;">
+      <div class="field">
+        <label>Cards per player (n)</label>
+        <div style="display:flex;gap:.5rem;align-items:center;">
+          <input type="number" id="s2-n-input" min="1" style="width:80px;"/>
+          <span id="s2-n-max" style="color:var(--text-dim);font-size:.9rem;"></span>
+        </div>
+      </div>
+      <button class="btn" onclick="s2SetN()">Deal Cards →</button>
+    </div>
+    <p id="s2-lobby-waiting" style="color:var(--text-dim);font-style:italic;text-align:center;display:none;">Waiting for dealer to choose number of cards...</p>
+  </div>
+</div>
+
+<!-- Stage 2 Trump Value Selection -->
+<div class="modal-overlay" id="s2-trump-modal">
+  <div class="modal" style="max-width:420px;">
+    <h2 style="color:var(--gold);">Choose Trump Value</h2>
+    <p style="color:var(--text-mid);margin-bottom:1rem;">A Jester was flipped. Choose a trump value (2–14):</p>
+    <div id="s2-trump-btns" style="display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1rem;"></div>
+    <p id="s2-trump-waiting" style="color:var(--text-dim);font-style:italic;display:none;">Waiting for dealer to choose trump value...</p>
+  </div>
+</div>
+
+<!-- Stage 2 Dealer Adjust -->
+<div class="modal-overlay" id="s2-adjust-modal">
+  <div class="modal" style="max-width:380px;">
+    <h2 style="color:var(--gold);">Adjust Your Bid</h2>
+    <p style="color:var(--text-mid);margin-bottom:1rem;">Total bids equal n. You must adjust your bid by ±1.</p>
+    <p>Your current bid: <strong id="s2-adjust-current"></strong></p>
+    <div style="display:flex;gap:1rem;margin-top:1rem;" id="s2-adjust-btns">
+      <button class="btn" onclick="s2AdjustBid(-1)">− Decrease</button>
+      <button class="btn" onclick="s2AdjustBid(1)">+ Increase</button>
+    </div>
+    <p id="s2-adjust-waiting" style="color:var(--text-dim);font-style:italic;display:none;">Waiting for dealer to adjust bid...</p>
+  </div>
+</div>
+
+<!-- Final Results -->
+<div class="modal-overlay" id="final-end-modal">
+  <div class="modal" style="max-width:600px;">
+    <h2 style="color:var(--gold);">Final Results</h2>
+    <div id="final-titles" style="margin-bottom:1.5rem;"></div>
+    <table class="stats-table" id="final-scores-table" style="width:100%;margin-bottom:1rem;"></table>
+    <button class="btn" onclick="playAgain()" style="margin-top:1rem;">Play Again</button>
+  </div>
+</div>
+
 <!-- Stats Modal -->
 <div class="modal-overlay" id="stats-modal">
   <div class="modal" style="max-width:860px;width:95vw;">
@@ -488,6 +567,7 @@ socket.on('game_state',(state)=>{
 
   gameState=state;
   myIndex=state.myIndex;
+  // For Stage 2, myHand is still sent as myHand from server (s2Hands[i])
   myHand=state.myHand||[];
 
   if(state.state==='lobby'){showScreen('waiting');renderWaiting(state);}
@@ -802,6 +882,15 @@ function handleModals(state){
   if(state.state==='round_end')openRoundEndModal(state);
   else closeModal('round-modal');
   if(state.state==='game_end')openGameEndModal(state);
+  // Stage 2 states
+  handleStage2Modals(state);
+  // Override hand/bid rendering for stage 2
+  const s2States=['s2_bidding','s2_dealer_adjust','s2_playing','s2_playing_locked'];
+  if(s2States.includes(state.state)){
+    renderS2Hand(state);
+    renderS2BidPanel(state);
+    renderS2Table(state);
+  }
 }
 
 function openModal(id){document.getElementById(id).classList.add('open');}
@@ -905,6 +994,236 @@ function setErr(id,msg){const el=document.getElementById(id);if(el)el.textConten
 function showNotif(msg,type=''){
   // no-op: use event log instead
 }
+
+// ── STAGE 2: ДРАЗІВ ──────────────────────────────────────────────────────────
+
+function startStage2(){ socket.emit('start_stage2'); }
+function skipStage2(){ socket.emit('skip_stage2'); }
+function s2TiebreakerContinue(){ socket.emit('start_stage2'); }
+
+function s2SetN(){
+  const n=parseInt(document.getElementById('s2-n-input').value);
+  if(isNaN(n)||n<1){setErr('s2-n-err','Please enter a valid number');return;}
+  socket.emit('s2_set_n',{n});
+}
+
+function s2AdjustBid(adj){ socket.emit('s2_dealer_adjust',{adjustment:adj}); }
+
+function handleStage2Modals(state){
+  // Stage 1 end
+  if(state.state==='stage1_end'){
+    const ranking=state.finalRanking||[];
+    const winner=ranking.find(p=>!p.dead)||ranking[0];
+    document.getElementById('s1-winner-banner').textContent=winner?`🏆 ${winner.name} wins Stage 1!`:'';
+    const medals=['1st','2nd','3rd','4th','5th','6th','7th','8th'];
+    document.getElementById('s1-podium').innerHTML=ranking.map((p,i)=>{
+      const sd=p.dead?`:( ${p.score}`:p.score;
+      return `<div class="podium-row ${p.dead?'is-dead':''}"><div class="podium-rank">${medals[i]||i+1}</div><div class="podium-name">${escHtml(p.name)}${p.dead?' ✝':''}</div><div class="podium-score">${sd}</div></div>`;
+    }).join('');
+    const isHost=myIndex===0;
+    document.getElementById('s1-host-btns').style.display=isHost?'flex':'none';
+    document.getElementById('s1-waiting-msg').style.display=isHost?'none':'block';
+    openModal('stage1-end-modal');
+    return;
+  }
+  closeModal('stage1-end-modal');
+
+  // Tiebreaker
+  if(state.state==='s2_tiebreaker'){
+    const cards=state.s2TiebreakerCards||[];
+    document.getElementById('s2-tiebreaker-cards').innerHTML=cards.map(c=>
+      `<div style="padding:.4rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;">
+        <span>${escHtml(c.name)}</span><span style="color:var(--gold);">${cardLabel(c.card)}</span>
+      </div>`
+    ).join('');
+    const isHost=myIndex===0;
+    document.getElementById('s2-tiebreaker-continue').style.display=isHost&&cards.length>0?'block':'none';
+    document.getElementById('s2-tiebreaker-waiting').style.display=!isHost?'block':'none';
+    openModal('s2-tiebreaker-modal');
+    return;
+  }
+  closeModal('s2-tiebreaker-modal');
+
+  // S2 Lobby
+  if(state.state==='s2_lobby'){
+    const dealer=state.players[state.s2DealerIndex];
+    document.getElementById('s2-dealer-name').textContent=dealer?dealer.name:'?';
+    const isDealer=myIndex===state.s2DealerIndex;
+    const maxN=Math.floor((60-1)/state.players.length);
+    document.getElementById('s2-dealer-controls').style.display=isDealer?'block':'none';
+    document.getElementById('s2-lobby-waiting').style.display=isDealer?'none':'block';
+    if(isDealer){
+      document.getElementById('s2-n-input').max=maxN;
+      document.getElementById('s2-n-max').textContent=`max: ${maxN}`;
+    }
+    openModal('s2-lobby-modal');
+    return;
+  }
+  closeModal('s2-lobby-modal');
+
+  // S2 Trump selection
+  if(state.state==='s2_waiting_trump'){
+    const isDealer=myIndex===state.s2DealerIndex;
+    const vals=[2,3,4,5,6,7,8,9,10,'J','Q','K','A'];
+    const numVals=[2,3,4,5,6,7,8,9,10,11,12,13,14];
+    document.getElementById('s2-trump-btns').innerHTML=isDealer?vals.map((v,i)=>
+      `<button class="btn" style="width:auto;padding:.4rem .8rem;" onclick="socket.emit('s2_set_trump',{value:${numVals[i]}})">${v}</button>`
+    ).join(''):'';
+    document.getElementById('s2-trump-waiting').style.display=isDealer?'none':'block';
+    document.getElementById('s2-trump-btns').style.display=isDealer?'flex':'none';
+    openModal('s2-trump-modal');
+    return;
+  }
+  closeModal('s2-trump-modal');
+
+  // S2 Dealer adjust
+  if(state.state==='s2_dealer_adjust'){
+    const isDealer=myIndex===state.s2DealerIndex;
+    document.getElementById('s2-adjust-current').textContent=state.s2Bids&&state.s2Bids[state.s2DealerIndex]!==undefined?state.s2Bids[state.s2DealerIndex]:'?';
+    document.getElementById('s2-adjust-btns').style.display=isDealer?'flex':'none';
+    document.getElementById('s2-adjust-waiting').style.display=isDealer?'none':'block';
+    openModal('s2-adjust-modal');
+    return;
+  }
+  closeModal('s2-adjust-modal');
+
+  // Final end
+  if(state.state==='final_end'){
+    openFinalEndModal(state);
+    return;
+  }
+  closeModal('final-end-modal');
+}
+
+function openFinalEndModal(state){
+  const ranked=state.finalRankingWithTitles||[];
+  // Title announcements
+  const titled=ranked.filter(r=>r.title);
+  document.getElementById('final-titles').innerHTML=titled.map(r=>
+    `<div style="text-align:center;margin:.4rem 0;font-size:1.2rem;">
+      <span style="color:var(--gold);font-family:'Cinzel Decorative',serif;">${escHtml(r.title)}</span>
+      <span style="color:var(--text-mid);"> — ${escHtml(r.name)}</span>
+    </div>`
+  ).join('') || '<p style="color:var(--text-dim);text-align:center;">No titles awarded.</p>';
+
+  const medals=['1st','2nd','3rd','4th','5th','6th','7th','8th'];
+  document.getElementById('final-scores-table').innerHTML=`
+    <thead><tr>
+      <th>Rank</th><th>Player</th>
+      <th>Wizard Score</th><th>Дразів Score</th><th>Product</th><th>Title</th>
+    </tr></thead>
+    <tbody>${ranked.map((r,i)=>{
+      const catLabel={'positive':'','negative':'−','zero':'0','double_negative':'−−'}[r.cat]||'';
+      return `<tr>
+        <td>${medals[i]||i+1}</td>
+        <td>${escHtml(r.name)}</td>
+        <td>${r.stage1Score}</td>
+        <td>${r.stage2Score}</td>
+        <td>${catLabel}${Math.abs(r.product)}</td>
+        <td style="color:var(--gold);">${r.title?escHtml(r.title):''}</td>
+      </tr>`;
+    }).join('')}</tbody>`;
+  openModal('final-end-modal');
+}
+
+// S2 hand rendering
+function renderS2Hand(state){
+  const area=document.getElementById('hand-cards');
+  const label=document.getElementById('hand-label');
+  const isMyTurn=state.state==='s2_playing'&&state.s2CurrentPlayerIndex===myIndex;
+  label.textContent=isMyTurn?'▶ Your Turn — Play a Card':'Your Hand';
+  const trick=state.s2CurrentTrick||[];
+  area.innerHTML=myHand.map((card,i)=>{
+    if(!isMyTurn)return renderCardHTML(card,null,false,false,null,false);
+    const valid=isValidClientPlay2(card,trick,myHand);
+    return renderCardHTML(card,null,!valid,valid,i,true,'s2PlayCard');
+  }).join('');
+}
+
+function s2PlayCard(idx){ socket.emit('s2_play_card',{cardIndex:idx}); }
+
+function isValidClientPlay2(card,trick,hand){
+  if(card.type==='wizard'||card.type==='jester')return true;
+  // Find led value
+  let ledValue=null,canceled=false;
+  for(const play of trick){
+    if(play.card.type==='jester'){canceled=true;break;}
+    if(play.card.type==='wizard')continue;
+    if(play.card.type==='normal'){ledValue=play.card.value;break;}
+  }
+  if(canceled||!ledValue)return true;
+  const hasLedValue=hand.some(c=>c.type==='normal'&&c.value===ledValue);
+  if(!hasLedValue)return true;
+  return card.type==='normal'&&card.value===ledValue;
+}
+
+
+function renderS2Table(state){
+  // Render trump info for stage 2
+  const trumpEl=document.getElementById('trump-value-display');
+  if(trumpEl){
+    if(state.s2TrumpValue&&state.s2TrumpValue!=='dealer_choice'){
+      const vl={11:'J',12:'Q',13:'K',14:'A'};
+      trumpEl.textContent='Trump Value: '+(vl[state.s2TrumpValue]||state.s2TrumpValue);
+    } else if(state.s2TrumpValue===null){
+      trumpEl.textContent='No Trump Value';
+    } else {
+      trumpEl.textContent='Trump Value: TBD';
+    }
+  }
+  // Render current trick on table
+  const table=document.getElementById('trick-table');
+  if(!table)return;
+  const n=state.players.length;
+  const trick=state.s2CurrentTrick||[];
+  table.innerHTML=trick.map(p=>{
+    const slot=(p.playerIndex-myIndex+n)%n;
+    return `<div class="table-card slot-${slot}">${renderCardHTML(p.card,null,false,false,null,false)}<div class="table-name">${escHtml(state.players[p.playerIndex].name)}</div></div>`;
+  }).join('');
+  // Render bids panel for stage 2
+  renderS2BidsPanel(state);
+}
+
+function renderS2BidsPanel(state){
+  const el=document.getElementById('bids-tricks-body');
+  if(!el)return;
+  const n=state.players.length;
+  el.innerHTML=state.players.map((p,i)=>{
+    const bid=state.s2Bids&&state.s2Bids[i]!==undefined?state.s2Bids[i]:'—';
+    const tricks=state.s2Tricks&&state.s2Tricks[i]!==undefined?state.s2Tricks[i]:'0';
+    const isActive=state.s2CurrentPlayerIndex===i;
+    return `<tr class="${isActive?'active-player':''}"><td>${escHtml(p.name)}</td><td>${bid}</td><td>${tricks}</td></tr>`;
+  }).join('');
+  // Update over/under
+  const ouEl=document.getElementById('over-under-display');
+  if(ouEl&&state.s2OverUnder!==undefined&&state.state==='s2_playing'){
+    const ou=state.s2OverUnder;
+    ouEl.textContent=ou>0?`+${ou} over`:ou<0?`${ou} under`:'Exactly right';
+  }
+}
+
+// S2 bidding
+function s2PlaceBid(bid){ socket.emit('s2_place_bid',{bid}); }
+
+function renderS2BidPanel(state){
+  const area=document.getElementById('bid-area');
+  if(!area)return;
+  if(state.state!=='s2_bidding'){area.style.display='none';return;}
+  area.style.display='block';
+  const isMyTurn=state.s2CurrentPlayerIndex===myIndex;
+  const n=state.s2N;
+  if(!isMyTurn){
+    area.innerHTML=`<p style="color:var(--text-dim);font-style:italic;">Waiting for ${escHtml(state.players[state.s2CurrentPlayerIndex]?.name||'?')} to bid...</p>`;
+    return;
+  }
+  const total=Object.values(state.s2Bids||{}).reduce((s,b)=>s+b,0);
+  let btns='';
+  for(let b=0;b<=n;b++) btns+=`<button class="bid-btn" onclick="s2PlaceBid(${b})">${b}</button>`;
+  area.innerHTML=`<p style="margin-bottom:.5rem;">Place your bid (0–${n}):</p>
+    <p style="color:var(--text-dim);font-size:.9rem;margin-bottom:.5rem;">Others bid: ${total}</p>
+    <div class="bid-buttons">${btns}</div>`;
+}
+
 </script>
 </body>
 </html>
