@@ -77,6 +77,22 @@ function drawSeatingCards(numPlayers) {
 }
 
 function dealRound(gameDeck, remainder, round, numPlayers, numRounds) {
+  // ── DEBUG DEAL: force steal scenario in round 1 ──
+  // Player 0 gets 7♠ (non-trump lead), Player 1 gets 2♥ (lowest trump = steal)
+  // Trump = hearts, super trump = K♥
+  if (round === 1 && numPlayers === 2) {
+    return {
+      hands: {
+        0: [{ type: 'normal', suit: 'spades', value: 7 }],
+        1: [{ type: 'normal', suit: 'hearts', value: 2 }],
+      },
+      trumpCard: { type: 'normal', suit: 'hearts', value: 13 },
+      trumpSuit: 'hearts',
+      superTrump: { type: 'normal', suit: 'hearts', value: 13 },
+    };
+  }
+  // ── END DEBUG DEAL ──
+
   const totalCards = round * numPlayers;
   const roundCards = gameDeck.slice(0, totalCards);
   const remainingGameDeck = gameDeck.slice(totalCards);
