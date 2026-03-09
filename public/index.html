@@ -771,16 +771,19 @@ function renderCardHTML(card, superTrump, disabled, clickable, idx, isMyTurn, ha
 
 // ── MODALS ────────────────────────────────────────────────────────────────────
 function handleModals(state){
+  console.log('[MODAL] state='+state.state+' myIndex='+myIndex+' dishonorablePending='+JSON.stringify(state.dishonorablePending)+' deferredQueues='+JSON.stringify(state.deferredQueues));
   const trumpPanel=document.getElementById('trump-panel');
   if(trumpPanel){
     const showTrump=state.trumpSuit==='dealer_choice'&&myIndex===state.dealerIndex&&state.state==='waiting_trump';
     trumpPanel.style.display=showTrump?'block':'none';
   }
   if(state.state==='queue_select'&&state.dishonorablePending&&state.dishonorablePending.playerIndex===myIndex){
+    console.log('[MODAL] Opening queue-modal for player '+myIndex);
     document.getElementById('queue-hand-cards').innerHTML=myHand.map((c,i)=>renderCardHTML(c,null,false,true,i,true,'selectQueueCard')).join('');
     openModal('queue-modal');
   }else closeModal('queue-modal');
   if(state.state==='deferred_queue'&&state.deferredQueues&&state.deferredQueues.length>0&&state.deferredQueues[0].playerIndex===myIndex){
+    console.log('[MODAL] Opening deferred-queue-modal for player '+myIndex);
     document.getElementById('deferred-queue-hand').innerHTML=myHand.map((c,i)=>renderCardHTML(c,null,false,true,i,true,'selectDeferredQueue')).join('');
     openModal('deferred-queue-modal');
   }else closeModal('deferred-queue-modal');
