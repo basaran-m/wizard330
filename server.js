@@ -624,7 +624,9 @@ io.on('connection', (socket) => {
 
     const winnerIndex = room.lastTrickWinner;
     const totalTricks = Object.values(room.tricks).reduce((s, t) => s + t, 0);
+    // Broadcast queue_select state cleared (trick still visible briefly)
     room.state = 'playing';
+    room.currentPlayerIndex = winnerIndex;
     broadcast(room);
 
     setTimeout(() => {
