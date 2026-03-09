@@ -460,12 +460,22 @@ io.on('connection', (socket) => {
     const card = hand[cardIndex];
     const myQueue = room.queues[myIndex] || [];
 
-    // Check forced queue card (skip if player just queued this turn)
-    if (myQueue.length > 0 && !room.justQueued[myIndex]) {
+    // Check forced queue card
+    const isLeading = room.currentTrick.length === 0;
+    const justQueuedNow = room.justQueued && room.justQueued[myIndex];
+    if (myQueue.length > 0) {
       const qCard = myQueue[0];
       const qCardInHand = hand.some(c => cardsMatch(c, qCard));
-      console.log(`[QUEUE_PLAY] myIndex=${myIndex} qCard=${JSON.stringify(qCard)} cardPlayed=${JSON.stringify(card)} qCardInHand=${qCardInHand} matches=${cardsMatch(card,qCard)}`);
-      if (qCardInHand && isValidPlay(hand, qCard, room.currentTrick)) {
+      console.log(`[QUEUE_PLAY] myIndex=${myIndex} isLeading=${isLeading} justQueued=${justQueuedNow} qCard=${JSON.stringify(qCard)} cardPlayed=${JSON.stringify(card)}`);
+      if (justQueuedNow && isLeading) {
+        // Just queued and leading: cannot play the queued card itself
+        if (cardsMatch(card, qCard)) {
+          room.state = 'playing';
+          room.currentTrickPlayed.delete(myIndex);
+          return socket.emit('error', 'You cannot lead with your queued card — it is reserved for a future turn!');
+        }
+      } else if (qCardInHand && isValidPlay(hand, qCard, room.currentTrick)) {
+        // Normal forced queue: must play the queue card
         if (!cardsMatch(card, qCard)) {
           room.state = 'playing';
           room.currentTrickPlayed.delete(myIndex);
@@ -473,8 +483,8 @@ io.on('connection', (socket) => {
         }
       }
     }
-    // Clear justQueued after they play their free turn
-    if (room.justQueued[myIndex]) delete room.justQueued[myIndex];
+    // Clear justQueued after they play their free lead
+    if (room.justQueued && room.justQueued[myIndex]) delete room.justQueued[myIndex];
 
     if (!isValidPlay(hand, card, room.currentTrick)) {
       room.state = 'playing';
