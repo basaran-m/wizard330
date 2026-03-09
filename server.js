@@ -200,12 +200,6 @@ function startRound(room) {
 }
 
 function startBidding(room) {
-  if (room.deferredQueues && room.deferredQueues.length > 0) {
-    console.log(`[DEFERRED_QUEUE] state=deferred_queue, player=${room.deferredQueues[0].playerIndex}, queue=${JSON.stringify(room.deferredQueues)}`);
-    room.state = 'deferred_queue';
-    room.currentPlayerIndex = room.deferredQueues[0].playerIndex; // point to deferred player
-    return;
-  }
   room.state = 'bidding';
   room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
 }
@@ -368,6 +362,7 @@ io.on('connection', (socket) => {
     addEvent(room, `Trump set to ${suit} by ${room.players[room.dealerIndex].name}`, 'event');
     startBidding(room);
     broadcast(room);
+    // Note: deferred queue check happens after bidding completes, not here
   });
 
   socket.on('place_bid', ({ bid }) => {
@@ -398,9 +393,16 @@ io.on('connection', (socket) => {
       room.overUnder = totalBids - room.currentRound;
       const ouText = room.overUnder > 0 ? `+${room.overUnder} over` : room.overUnder < 0 ? `${room.overUnder} under` : 'exactly right';
       addEvent(room, `Bidding done — ${ouText}`, 'event');
-      room.state = 'playing';
-      room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
-      room.trickLeaderIndex = room.currentPlayerIndex;
+      // Check for deferred queues AFTER bidding is done
+      if (room.deferredQueues && room.deferredQueues.length > 0) {
+        console.log(`[DEFERRED_QUEUE] state=deferred_queue after bidding, player=${room.deferredQueues[0].playerIndex}`);
+        room.state = 'deferred_queue';
+        room.currentPlayerIndex = room.deferredQueues[0].playerIndex;
+      } else {
+        room.state = 'playing';
+        room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
+        room.trickLeaderIndex = room.currentPlayerIndex;
+      }
     } else {
       room.currentPlayerIndex = next;
     }
@@ -455,9 +457,12 @@ io.on('connection', (socket) => {
     // Check forced queue card
     if (myQueue.length > 0) {
       const qCard = myQueue[0];
-      if (isValidPlay(hand, qCard, room.currentTrick)) {
+      const qCardInHand = hand.some(c => cardsMatch(c, qCard));
+      console.log(`[QUEUE_PLAY] myIndex=${myIndex} qCard=${JSON.stringify(qCard)} cardPlayed=${JSON.stringify(card)} qCardInHand=${qCardInHand} matches=${cardsMatch(card,qCard)}`);
+      if (qCardInHand && isValidPlay(hand, qCard, room.currentTrick)) {
         if (!cardsMatch(card, qCard)) {
           room.state = 'playing';
+          room.currentTrickPlayed.delete(myIndex);
           return socket.emit('error', 'You must play your queued card!');
         }
       }
