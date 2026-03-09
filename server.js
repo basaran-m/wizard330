@@ -37,6 +37,7 @@ function createRoom(code) {
     bids: {},
     tricks: {},
     currentTrick: [],
+    currentTrickPlayed: new Set(), // playerIndexes who have played this trick
     currentPlayerIndex: 0,
     trickLeaderIndex: 0,
     roundScores: [],
@@ -169,6 +170,7 @@ function startRound(room) {
   room.lastTrickWinner = null;
   room.lastTrickCard = null;
   room.currentTrick = [];
+  room.currentTrickPlayed = new Set();
   room.dishonorablePending = null;
   room.currentDishonorablePlayer = null;
   for (let i = 0; i < n; i++) room.tricks[i] = 0;
@@ -199,7 +201,9 @@ function startRound(room) {
 
 function startBidding(room) {
   if (room.deferredQueues && room.deferredQueues.length > 0) {
+    console.log(`[DEFERRED_QUEUE] state=deferred_queue, player=${room.deferredQueues[0].playerIndex}, queue=${JSON.stringify(room.deferredQueues)}`);
     room.state = 'deferred_queue';
+    room.currentPlayerIndex = room.deferredQueues[0].playerIndex; // point to deferred player
     return;
   }
   room.state = 'bidding';
@@ -408,6 +412,7 @@ io.on('connection', (socket) => {
     if (!room || room.state !== 'deferred_queue') return;
     const myIndex = room.players.findIndex(p => p.id === socket.id);
     const deferred = room.deferredQueues[0];
+    console.log(`[DEFERRED_QUEUE] select from player=${myIndex}, expected=${deferred?.playerIndex}, cardIndex=${cardIndex}`);
     if (!deferred || deferred.playerIndex !== myIndex) return;
     const hand = room.hands[myIndex];
     if (cardIndex < 0 || cardIndex >= hand.length) return;
@@ -436,8 +441,13 @@ io.on('connection', (socket) => {
     const hand = room.hands[myIndex];
     if (!hand || cardIndex < 0 || cardIndex >= hand.length) return;
 
+    // Reject if this player already played in this trick
+    if (room.currentTrickPlayed && room.currentTrickPlayed.has(myIndex)) return;
+
     // Immediately lock so no double plays
     room.state = 'playing_locked';
+    if (!room.currentTrickPlayed) room.currentTrickPlayed = new Set();
+    room.currentTrickPlayed.add(myIndex);
 
     const card = hand[cardIndex];
     const myQueue = room.queues[myIndex] || [];
@@ -549,6 +559,7 @@ io.on('connection', (socket) => {
           broadcast(room);
           setTimeout(() => {
             room.currentTrick = [];
+            room.currentTrickPlayed = new Set();
             room.lastDishonorableSteal = null;
             room.lastDishonorableNeedsQueue = false;
             room.currentPlayerIndex = winnerIndex;
@@ -575,6 +586,7 @@ io.on('connection', (socket) => {
       } else {
         setTimeout(() => {
           room.currentTrick = [];
+          room.currentTrickPlayed = new Set();
           room.lastDishonorableSteal = null;
           room.lastDishonorableNeedsQueue = false;
           room.lastTensoring = null;
@@ -612,6 +624,7 @@ io.on('connection', (socket) => {
 
     setTimeout(() => {
       room.currentTrick = [];
+      room.currentTrickPlayed = new Set();
       room.lastDishonorableSteal = null;
       room.lastDishonorableNeedsQueue = false;
       room.lastTensoring = null;
