@@ -160,6 +160,16 @@ function startRound(room) {
     shuffled, room.remainder, room.currentRound, n, room.numRounds
   );
   room.hands = hands;
+  // Inject any queued cards from previous round into new hands
+  if (room.queues) {
+    for (const [pi, queue] of Object.entries(room.queues)) {
+      const idx = parseInt(pi);
+      if (queue && queue.length > 0) {
+        // Add queued cards to the new hand (they carry over)
+        room.hands[idx] = sortHand([...room.hands[idx], ...queue]);
+      }
+    }
+  }
   room.trumpCard = trumpCard;
   room.trumpSuit = trumpSuit;
   room.superTrump = superTrump;
