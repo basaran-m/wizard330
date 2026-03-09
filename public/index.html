@@ -575,9 +575,23 @@ socket.on('game_state',(state)=>{
   else{
     showScreen('game');
     document.getElementById('stats-btn').style.display='flex';
-    renderGame(state);
-    renderStats(state);
-    renderEventLog(state);
+    const isS2State=['s2_bidding','s2_dealer_adjust','s2_playing','s2_playing_locked',
+      's2_waiting_trump','s2_lobby','s2_tiebreaker','stage1_end','final_end'].includes(state.state);
+    if(isS2State){
+      handleStage2Modals(state);
+      if(['s2_bidding','s2_dealer_adjust','s2_playing','s2_playing_locked'].includes(state.state)){
+        renderS2Hand(state);
+        renderS2BidPanel(state);
+        renderS2Table(state);
+        renderS2Status(state);
+      }
+      renderEventLog(state);
+    } else {
+      renderGame(state);
+      handleStage2Modals(state);
+      renderStats(state);
+      renderEventLog(state);
+    }
   }
 });
 
@@ -882,15 +896,6 @@ function handleModals(state){
   if(state.state==='round_end')openRoundEndModal(state);
   else closeModal('round-modal');
   if(state.state==='game_end')openGameEndModal(state);
-  // Stage 2 states
-  handleStage2Modals(state);
-  // Override hand/bid rendering for stage 2
-  const s2States=['s2_bidding','s2_dealer_adjust','s2_playing','s2_playing_locked'];
-  if(s2States.includes(state.state)){
-    renderS2Hand(state);
-    renderS2BidPanel(state);
-    renderS2Table(state);
-  }
 }
 
 function openModal(id){document.getElementById(id).classList.add('open');}
@@ -1157,6 +1162,33 @@ function isValidClientPlay2(card,trick,hand){
   return card.type==='normal'&&card.value===ledValue;
 }
 
+
+
+function renderS2Status(state){
+  const area=document.getElementById('status-area');
+  if(!area)return;
+  let html='';
+  if(state.state==='s2_bidding'){
+    const cp=state.players[state.s2CurrentPlayerIndex];
+    if(state.s2CurrentPlayerIndex===myIndex)
+      html=`<span class="status-main" style="color:var(--gold)">▶ Your turn to bid</span>`;
+    else
+      html=`<span class="status-main">Waiting for <strong>${escHtml(cp?.name)}</strong> to bid</span>`;
+  } else if(state.state==='s2_playing'||state.state==='s2_playing_locked'){
+    const cp=state.players[state.s2CurrentPlayerIndex];
+    if(state.s2CurrentPlayerIndex===myIndex)
+      html=`<span class="status-main" style="color:var(--gold)">▶ Your turn to play</span>`;
+    else
+      html=`<span class="status-main">Waiting for <strong>${escHtml(cp?.name)}</strong> to play</span>`;
+  } else if(state.state==='s2_dealer_adjust'){
+    const dealer=state.players[state.s2DealerIndex];
+    if(state.s2DealerIndex===myIndex)
+      html=`<span class="status-main" style="color:var(--target-color)">Adjust your bid ±1</span>`;
+    else
+      html=`<span class="status-main">Waiting for <strong>${escHtml(dealer?.name)}</strong> to adjust bid</span>`;
+  }
+  area.innerHTML=html;
+}
 
 function renderS2Table(state){
   // Render trump info for stage 2
