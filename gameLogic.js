@@ -84,23 +84,13 @@ function dealRound(gameDeck, remainder, round, numPlayers, numRounds) {
   //   Round 2: dealer=1, leader=0 → player 1 steals (not leading)
   if (numPlayers === 2) {
     if (round === 1) {
-      // Player 1 leads 7♠ (non-trump), player 0 steals with 3♥ (low trump)
-      // Player 0 has 4 cards → after trick 3 remain → immediate queue
+      // Round 1 = 1 trick. Player 1 leads 7♠, player 0 steals with 3♥ (low trump)
+      // After trick: 0 cards left → deferred queue for player 0
       // Trump = hearts, super trump = K♥
       return {
         hands: {
-          0: sortHand([
-            { type: 'normal', suit: 'hearts', value: 3 },
-            { type: 'normal', suit: 'spades', value: 5 },
-            { type: 'normal', suit: 'spades', value: 6 },
-            { type: 'normal', suit: 'spades', value: 7 },
-          ]),
-          1: sortHand([
-            { type: 'normal', suit: 'spades', value: 9 },
-            { type: 'normal', suit: 'spades', value: 10 },
-            { type: 'normal', suit: 'diamonds', value: 4 },
-            { type: 'normal', suit: 'diamonds', value: 5 },
-          ]),
+          0: sortHand([{ type: 'normal', suit: 'hearts', value: 3 }]),
+          1: sortHand([{ type: 'normal', suit: 'spades', value: 7 }]),
         },
         trumpCard: { type: 'normal', suit: 'hearts', value: 13 },
         trumpSuit: 'hearts',
@@ -108,10 +98,11 @@ function dealRound(gameDeck, remainder, round, numPlayers, numRounds) {
       };
     }
     if (round === 2) {
-      // Dealer=1, leader=0
-      // Player 0 leads non-trump, player 1 steals with low trump
-      // Player 1 has 2 cards → after trick 1 remains → deferred queue
-      // Trump card flipped = 2♥ → value=2 = round=2 → toggle fires!
+      // Round 2 = 2 tricks. Dealer=1, leader=0.
+      // Trick 1: player 0 leads 8♠, player 1 steals with 4♥ (low trump)
+      // After trick: 1 card left → deferred queue for player 1
+      // Trump card = 2♥ → value=2 = round=2 → toggle fires!
+      // Note: queued card from round 1 (3♥) is injected into player 0's hand by server
       return {
         hands: {
           0: sortHand([
