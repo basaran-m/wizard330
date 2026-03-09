@@ -50,6 +50,7 @@ function createRoom(code) {
     seenWizards: {},        // { 'suit': roundsSeenIn[] } to detect duplicates
     roundWizardsPlayed: 0,
     dishonorablePending: null,
+    justQueued: {},  // { playerIndex: true } — suppress forced queue for one turn
     deferredQueues: [],
     stats: {},
     finalRanking: null,
@@ -103,6 +104,7 @@ function roomSummary(room) {
     seenWizards: room.seenWizards,
     roundWizardsPlayed: room.roundWizardsPlayed,
     dishonorablePending: room.dishonorablePending,
+    justQueued: room.justQueued,
     deferredQueues: room.deferredQueues,
     stats: room.stats,
     finalRanking: room.finalRanking,
@@ -173,6 +175,7 @@ function startRound(room) {
   room.currentTrickPlayed = new Set();
   room.dishonorablePending = null;
   room.currentDishonorablePlayer = null;
+  room.justQueued = {};
   for (let i = 0; i < n; i++) room.tricks[i] = 0;
 
   const toggleTriggered = checkToggle(trumpCard, room.currentRound);
@@ -423,6 +426,7 @@ io.on('connection', (socket) => {
     room.queues[myIndex].push(card);
     room.stats[myIndex].queues++;
     room.deferredQueues.shift();
+    room.justQueued[myIndex] = true;  // suppress forced play this turn
     addEvent(room, `${room.players[myIndex].name} queued ${cardDisplayName(card)} (deferred)`, 'queue');
     if (room.deferredQueues.length > 0) {
       room.currentPlayerIndex = room.deferredQueues[0].playerIndex;
@@ -430,8 +434,7 @@ io.on('connection', (socket) => {
     } else {
       // All deferred queues resolved — start play
       room.state = 'playing';
-      room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
-      room.trickLeaderIndex = room.currentPlayerIndex;
+      room.currentPlayerIndex = room.trickLeaderIndex;
       broadcast(room);
     }
   });
@@ -457,8 +460,8 @@ io.on('connection', (socket) => {
     const card = hand[cardIndex];
     const myQueue = room.queues[myIndex] || [];
 
-    // Check forced queue card
-    if (myQueue.length > 0) {
+    // Check forced queue card (skip if player just queued this turn)
+    if (myQueue.length > 0 && !room.justQueued[myIndex]) {
       const qCard = myQueue[0];
       const qCardInHand = hand.some(c => cardsMatch(c, qCard));
       console.log(`[QUEUE_PLAY] myIndex=${myIndex} qCard=${JSON.stringify(qCard)} cardPlayed=${JSON.stringify(card)} qCardInHand=${qCardInHand} matches=${cardsMatch(card,qCard)}`);
@@ -470,6 +473,8 @@ io.on('connection', (socket) => {
         }
       }
     }
+    // Clear justQueued after they play their free turn
+    if (room.justQueued[myIndex]) delete room.justQueued[myIndex];
 
     if (!isValidPlay(hand, card, room.currentTrick)) {
       room.state = 'playing';
