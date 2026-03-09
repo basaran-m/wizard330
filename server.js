@@ -170,6 +170,7 @@ function startRound(room) {
   room.lastTrickCard = null;
   room.currentTrick = [];
   room.dishonorablePending = null;
+  room.currentDishonorablePlayer = null;
   for (let i = 0; i < n; i++) room.tricks[i] = 0;
 
   const toggleTriggered = checkToggle(trumpCard, room.currentRound);
@@ -469,24 +470,23 @@ io.on('connection', (socket) => {
     if (card.type === 'wizard') {
       room.stats[myIndex].wizards++;
       room.roundWizardsPlayed++;
-      // Distinct wizard tracking: only count new distinct per round
+      // Distinct wizard tracking:
+      // - Increment to 1 on first ever sighting of a suit
+      // - Increment to 2 ONLY if the same suit is played twice in the same round
       const wizKey = card.suit;
-      if (!room.seenWizards[wizKey]) room.seenWizards[wizKey] = [];
-      const seenThisRound = room.seenWizards[wizKey].includes(room.currentRound);
-      if (!seenThisRound) {
-        if (room.seenWizards[wizKey].length === 0) {
-          // First ever sighting — count 1
-          room.totalWizards++;
-        } else {
-          // Seen in a previous round — now confirmed a second distinct copy
-          room.totalWizards++;
-        }
-        room.seenWizards[wizKey].push(room.currentRound);
+      if (!room.seenWizards[wizKey]) room.seenWizards[wizKey] = { rounds: [], confirmedDistinct: 0 };
+      const wiz = room.seenWizards[wizKey];
+      const timesThisRound = wiz.rounds.filter(r => r === room.currentRound).length;
+      if (wiz.confirmedDistinct === 0) {
+        // First ever sighting of this suit
+        wiz.confirmedDistinct = 1;
+        room.totalWizards++;
+      } else if (wiz.confirmedDistinct === 1 && timesThisRound >= 1) {
+        // Second sighting of same suit in the SAME round — confirms 2 distinct copies
+        wiz.confirmedDistinct = 2;
+        room.totalWizards++;
       }
-      // If seen twice in same round, already counted as 2 (second occurrence in same round)
-      if (seenThisRound) {
-        // already at 2 from when we first saw it this round — no more increment
-      }
+      wiz.rounds.push(room.currentRound);
     }
     if (card.type === 'jester') room.stats[myIndex].jesters++;
     if (room.superTrump && cardsMatch(card, room.superTrump)) room.stats[myIndex].superTrumps++;
@@ -501,6 +501,7 @@ io.on('connection', (socket) => {
       room.stats[myIndex].steals++;
       room.lastDishonorableSteal = { playerIndex: myIndex, playerName: room.players[myIndex].name };
       room.lastDishonorableNeedsQueue = false;
+      room.currentDishonorablePlayer = myIndex; // track who stole, not who plays last
       addEvent(room, `⚔ Dishonorable steal by ${room.players[myIndex].name}!`, 'steal');
     }
 
@@ -534,14 +535,16 @@ io.on('connection', (socket) => {
       const winnerName = room.players[winnerIndex].name;
       addEvent(room, `${winnerName} won the trick with ${cardDisplayName(room.lastTrickCard)}`, 'trick');
 
-      // If dishonorable steal AND this player won, need queue
-      if (isDishonorable && winnerIndex === myIndex) {
-        console.log(`[QUEUE] Dishonorable steal won by player ${myIndex}, cardsLeft=${room.hands[myIndex].length}`);
+      // If dishonorable steal AND the stealer won, need queue
+      const dishPlayer = room.currentDishonorablePlayer;
+      if (isDishonorable && winnerIndex === dishPlayer && dishPlayer !== undefined && dishPlayer !== null) {
+        console.log(`[QUEUE] Dishonorable steal won by player ${dishPlayer}, cardsLeft=${room.hands[dishPlayer].length}`);
         room.lastDishonorableNeedsQueue = true;
-        const cardsLeft = room.hands[myIndex].length;
+        room.currentDishonorablePlayer = null;
+        const cardsLeft = room.hands[dishPlayer].length;
         if (cardsLeft <= 2) {
-          room.deferredQueues = [...(room.deferredQueues || []), { playerIndex: myIndex }];
-          addEvent(room, `${room.players[myIndex].name} must queue a card next round`, 'queue');
+          room.deferredQueues = [...(room.deferredQueues || []), { playerIndex: dishPlayer }];
+          addEvent(room, `${room.players[dishPlayer].name} must queue a card next round`, 'queue');
           room.state = 'playing';
           broadcast(room);
           setTimeout(() => {
@@ -555,12 +558,13 @@ io.on('connection', (socket) => {
           }, 2500);
           return;
         } else {
-          room.dishonorablePending = { playerIndex: myIndex };
+          room.dishonorablePending = { playerIndex: dishPlayer };
           room.state = 'queue_select';
           broadcast(room);
           return;
         }
       }
+      room.currentDishonorablePlayer = null;
 
       room.state = 'playing';
       broadcast(room);
@@ -598,6 +602,7 @@ io.on('connection', (socket) => {
     room.hands[myIndex] = hand.filter((_, i) => i !== cardIndex);
     room.stats[myIndex].queues++;
     room.dishonorablePending = null;
+  room.currentDishonorablePlayer = null;
     addEvent(room, `${room.players[myIndex].name} queued ${cardDisplayName(card)}`, 'queue');
 
     const winnerIndex = room.lastTrickWinner;
