@@ -77,50 +77,6 @@ function drawSeatingCards(numPlayers) {
 }
 
 function dealRound(gameDeck, remainder, round, numPlayers, numRounds) {
-  // ── DEBUG DEALS (2-player only) ──────────────────────────────────────────
-  // Dealer rotates each round: round 1 dealer=0, round 2 dealer=1, etc.
-  // Leader is always nextPlayer after dealer, so:
-  //   Round 1: dealer=0, leader=1 → player 0 steals (not leading)
-  //   Round 2: dealer=1, leader=0 → player 1 steals (not leading)
-  if (numPlayers === 2) {
-    if (round === 1) {
-      // Round 1 = 1 trick. Player 1 leads 7♠, player 0 steals with 3♥ (low trump)
-      // After trick: 0 cards left → deferred queue for player 0
-      // Trump = hearts, super trump = K♥
-      return {
-        hands: {
-          0: sortHand([{ type: 'normal', suit: 'hearts', value: 3 }]),
-          1: sortHand([{ type: 'normal', suit: 'spades', value: 7 }]),
-        },
-        trumpCard: { type: 'normal', suit: 'hearts', value: 13 },
-        trumpSuit: 'hearts',
-        superTrump: { type: 'normal', suit: 'hearts', value: 13 },
-      };
-    }
-    if (round === 2) {
-      // Round 2 = 2 tricks. Dealer=1, leader=0.
-      // Trick 1: player 0 leads 8♠, player 1 steals with 4♥ (low trump)
-      // After trick: 1 card left → deferred queue for player 1
-      // Trump card = 2♥ → value=2 = round=2 → toggle fires!
-      // Note: queued card from round 1 (3♥) is injected into player 0's hand by server
-      return {
-        hands: {
-          0: sortHand([
-            { type: 'normal', suit: 'spades', value: 8 },
-            { type: 'normal', suit: 'diamonds', value: 7 },
-          ]),
-          1: sortHand([
-            { type: 'normal', suit: 'hearts', value: 4 },
-            { type: 'normal', suit: 'clubs', value: 6 },
-          ]),
-        },
-        trumpCard: { type: 'normal', suit: 'hearts', value: 2 },
-        trumpSuit: 'hearts',
-        superTrump: { type: 'normal', suit: 'hearts', value: 2 },
-      };
-    }
-  }
-  // ── END DEBUG DEALS ──────────────────────────────────────────────────────
   const totalCards = round * numPlayers;
   const roundCards = gameDeck.slice(0, totalCards);
   const remainingGameDeck = gameDeck.slice(totalCards);
@@ -310,6 +266,132 @@ function checkToggle(trumpCard, round) {
   return cardRank(trumpCard) === round;
 }
 
+
+// ── STAGE 2: ДРАЗІВ ──────────────────────────────────────────────────────────
+
+function getValueGroup(value) {
+  // Group 1 (weakest): J,Q,K,A = 11,12,13,14
+  // Group 2: 10
+  // Group 3 (strongest normal): 2-9
+  if (value >= 11) return 1;
+  if (value === 10) return 2;
+  return 3;
+}
+
+function dealStage2(numPlayers, n) {
+  // One standard deck (60 cards), shuffled
+  const deck = shuffle(createStandardDeck());
+  const hands = {};
+  for (let i = 0; i < numPlayers; i++) {
+    hands[i] = sortHand(deck.slice(i * n, (i + 1) * n));
+  }
+  const trumpCard = deck[numPlayers * n]; // first remaining card
+  let trumpValue = null;
+  if (trumpCard.type === 'normal') trumpValue = trumpCard.value;
+  else if (trumpCard.type === 'jester') trumpValue = 'dealer_choice';
+  else if (trumpCard.type === 'wizard') trumpValue = null; // no trump
+  return { hands, trumpCard, trumpValue };
+}
+
+function effectiveLedValue(trick) {
+  // Jester leads → cancels led value (anyone plays anything)
+  // Wizard leads → next non-wizard sets led value
+  for (const play of trick) {
+    if (play.card.type === 'jester') return { value: null, locked: true, canceled: true };
+    if (play.card.type === 'wizard') continue; // skip wizards, look for next non-wizard
+    if (play.card.type === 'normal') return { value: play.card.value, locked: true, canceled: false };
+  }
+  return { value: null, locked: false, canceled: false };
+}
+
+function isValidPlay2(hand, card, trick) {
+  // Wizards and jesters can always be played
+  if (card.type === 'wizard' || card.type === 'jester') return true;
+  const { value: ledValue, locked, canceled } = effectiveLedValue(trick);
+  if (!locked || canceled || !ledValue) return true;
+  // Must follow led value if possible
+  const hasLedValue = hand.some(c => c.type === 'normal' && c.value === ledValue);
+  if (!hasLedValue) return true;
+  return card.type === 'normal' && card.value === ledValue;
+}
+
+function currentTrickWinner2(plays, trumpValue) {
+  if (plays.length === 0) return null;
+
+  // Last jester wins over everything (if any jester present)
+  const jesterPlays = plays.filter(p => p.card.type === 'jester');
+  if (jesterPlays.length > 0) return jesterPlays[jesterPlays.length - 1];
+
+  // All wizards → last wizard wins
+  const nonWizards = plays.filter(p => p.card.type !== 'wizard');
+  if (nonWizards.length === 0) return plays[plays.length - 1];
+
+  // From here: only normal cards (wizards lose)
+  const normalPlays = nonWizards; // nonWizards are all normal at this point
+
+  // Group 4 (trump value) beats everything
+  if (trumpValue && typeof trumpValue === 'number') {
+    const trumpPlays = normalPlays.filter(p => p.card.value === trumpValue);
+    if (trumpPlays.length > 0) {
+      // Highest suit wins; tie → first played
+      trumpPlays.sort((a, b) => {
+        const sd = SUITS.indexOf(a.card.suit) - SUITS.indexOf(b.card.suit);
+        return sd !== 0 ? sd : plays.indexOf(a) - plays.indexOf(b);
+      });
+      return trumpPlays[0];
+    }
+  }
+
+  // Find highest group among normal plays
+  const groups = normalPlays.map(p => getValueGroup(p.card.value));
+  const maxGroup = Math.max(...groups);
+  const topGroupPlays = normalPlays.filter(p => getValueGroup(p.card.value) === maxGroup);
+
+  // Within top group: highest suit wins; tie → first played
+  topGroupPlays.sort((a, b) => {
+    const sd = SUITS.indexOf(a.card.suit) - SUITS.indexOf(b.card.suit);
+    return sd !== 0 ? sd : plays.indexOf(a) - plays.indexOf(b);
+  });
+  return topGroupPlays[0];
+}
+
+function determineTrickWinner2(plays, trumpValue) {
+  const w = currentTrickWinner2(plays, trumpValue);
+  return w ? w.playerIndex : null;
+}
+
+// Final score product and ranking category
+function getScoreCategory(s1, s2) {
+  const neg1 = s1 < 0, neg2 = s2 < 0;
+  if (neg1 && neg2) return 'double_negative';
+  if (neg1 || neg2) return 'negative';
+  if (s1 === 0 || s2 === 0) return 'zero';
+  return 'positive';
+}
+
+function categoryRank(cat) {
+  return { double_negative: 0, negative: 1, zero: 2, positive: 3 }[cat] ?? 0;
+}
+
+function computeFinalScore(s1, s2) {
+  return s1 * s2;
+}
+
+function rankFinalScores(players) {
+  // Each player: { name, stage1Score, stage2Score, died, revived }
+  const scored = players.map(p => {
+    const cat = getScoreCategory(p.stage1Score, p.stage2Score);
+    const product = computeFinalScore(p.stage1Score, p.stage2Score);
+    return { ...p, cat, product, catRank: categoryRank(cat) };
+  });
+
+  scored.sort((a, b) => {
+    if (b.catRank !== a.catRank) return b.catRank - a.catRank;
+    return b.product - a.product;
+  });
+  return scored;
+}
+
 module.exports = {
   buildGameDeck, drawSeatingCards, dealRound,
   determineTrickWinner, currentTrickWinner, effectiveLedSuit,
@@ -318,4 +400,8 @@ module.exports = {
   selectTarget, checkToggle, sortHand, cardsMatch, cardRank,
   shuffle, compareCards, suitRank,
   SUITS, WIZARD_SUITS, JESTER_SUITS,
+  // Stage 2
+  dealStage2, effectiveLedValue, isValidPlay2,
+  currentTrickWinner2, determineTrickWinner2,
+  getValueGroup, getScoreCategory, categoryRank, computeFinalScore, rankFinalScores,
 };

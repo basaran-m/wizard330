@@ -10,6 +10,11 @@ const {
   sortHand, cardsMatch, cardRank, shuffle,
   SUITS, WIZARD_SUITS, JESTER_SUITS,
 } = require('./gameLogic');
+const {
+  dealStage2, effectiveLedValue, isValidPlay2,
+  determineTrickWinner2, currentTrickWinner2,
+  getScoreCategory, categoryRank, computeFinalScore, rankFinalScores,
+} = require('./gameLogic');
 
 const app = express();
 const server = http.createServer(app);
@@ -62,6 +67,24 @@ function createRoom(code) {
     scoreHistory: {},
     deathRound: {},
     eventLog: [],           // [{type, text, round}] for event window
+    // Stage 2
+    stage: 1,               // 1 = Wizard, 2 = Дразів
+    stage1Scores: null,     // saved at end of Stage 1
+    s2DealerIndex: null,
+    s2N: null,
+    s2TrumpCard: null,
+    s2TrumpValue: null,     // number, 'dealer_choice', or null
+    s2Bids: {},
+    s2Tricks: {},
+    s2Hands: {},
+    s2CurrentTrick: [],
+    s2CurrentTrickPlayed: new Set(),
+    s2CurrentPlayerIndex: 0,
+    s2TrickLeaderIndex: 0,
+    s2OverUnder: 0,
+    s2RoundScore: null,
+    s2TiebreakerCards: null,
+    finalRankingWithTitles: null,
   };
 }
 
@@ -115,14 +138,34 @@ function roomSummary(room) {
     lastTensoring: room.lastTensoring,
     queues: room.queues,
     eventLog: room.eventLog,
+    // Stage 2
+    stage: room.stage,
+    stage1Scores: room.stage1Scores,
+    s2DealerIndex: room.s2DealerIndex,
+    s2N: room.s2N,
+    s2TrumpCard: room.s2TrumpCard,
+    s2TrumpValue: room.s2TrumpValue,
+    s2Bids: room.s2Bids,
+    s2Tricks: room.s2Tricks,
+    s2CurrentTrick: room.s2CurrentTrick,
+    s2CurrentPlayerIndex: room.s2CurrentPlayerIndex,
+    s2TrickLeaderIndex: room.s2TrickLeaderIndex,
+    s2OverUnder: room.s2OverUnder,
+    s2RoundScore: room.s2RoundScore,
+    s2TiebreakerCards: room.s2TiebreakerCards,
+    finalRankingWithTitles: room.finalRankingWithTitles,
   };
 }
 
 function broadcast(room) {
   const summary = roomSummary(room);
+  const s2States = ['s2_bidding', 's2_dealer_adjust', 's2_playing', 's2_playing_locked', 's2_waiting_trump', 's2_lobby', 's2_tiebreaker', 'final_end'];
   room.players.forEach((p, i) => {
     const sock = io.sockets.sockets.get(p.id);
-    if (sock) sock.emit('game_state', { ...summary, myIndex: i, myHand: room.hands[i] || [] });
+    if (sock) {
+      const hand = s2States.includes(room.state) ? (room.s2Hands[i] || []) : (room.hands[i] || []);
+      sock.emit('game_state', { ...summary, myIndex: i, myHand: hand });
+    }
   });
 }
 
@@ -286,7 +329,17 @@ function endRound(room) {
 }
 
 function endGame(room) {
-  room.state = 'game_end';
+  // Save Stage 1 scores
+  room.stage1Scores = room.players.map((p, i) => ({
+    playerIndex: i,
+    name: p.name,
+    score: p.score,
+    dead: p.dead,
+    deathCount: p.deathCount || 0,
+    reviveCount: p.reviveCount || 0,
+  }));
+
+  // Rank Stage 1
   const ranked = [...room.players].map((p, i) => ({ ...p, originalIndex: i }));
   ranked.sort((a, b) => {
     if (a.dead && !b.dead) return 1;
@@ -294,6 +347,182 @@ function endGame(room) {
     return b.score - a.score;
   });
   room.finalRanking = ranked;
+  room.state = 'stage1_end';
+  broadcast(room);
+}
+
+function startStage2Tiebreaker(room) {
+  // Draw one card per tied player to determine Stage 2 dealer
+  const top = room.finalRanking[0].score;
+  const tied = room.finalRanking.filter(p => p.score === top && !p.dead);
+  if (tied.length <= 1) {
+    // No tiebreaker needed
+    room.s2DealerIndex = room.players.findIndex(p => p.name === room.finalRanking[0].name);
+    room.state = 's2_lobby';
+    broadcast(room);
+    return;
+  }
+  // Draw cards
+  const { shuffle: shuf } = require('./gameLogic');
+  const deck = shuffle(require('./gameLogic').createStandardDeck ? require('./gameLogic').createStandardDeck() : []);
+  // Actually use the imported shuffle + drawSeatingCards approach
+  const cards = shuffle([...Array(60)].map((_, i) => i)).slice(0, tied.length);
+  // Use drawSeatingCards style: shuffle standard deck, take n cards
+  const tiedIndices = tied.map(p => room.players.findIndex(pl => pl.name === p.name));
+  const deckForTie = shuffle(require('./gameLogic').SUITS
+    ? [...Array(60)] // placeholder, will use gameLogic
+    : []);
+  // Simpler: just draw from gameLogic's drawSeatingCards
+  room.s2TiebreakerCards = null; // will be set below
+  room.state = 's2_tiebreaker';
+  broadcast(room);
+}
+
+function doStage2Tiebreaker(room) {
+  const top = room.finalRanking[0].score;
+  const isDead = room.finalRanking[0].dead;
+  const tied = room.finalRanking.filter(p => {
+    const orig = room.players.find(pl => pl.name === p.name);
+    return p.score === top && !p.dead;
+  });
+  const tiedIndices = tied.map(p => room.players.findIndex(pl => pl.name === p.name));
+
+  const { drawSeatingCards, cardRank: cRank, SUITS } = require('./gameLogic');
+  const cards = drawSeatingCards(tiedIndices.length);
+  const suitRankFn = (c) => {
+    if (c.type === 'normal') return SUITS.indexOf(c.suit);
+    if (c.type === 'wizard') return require('./gameLogic').WIZARD_SUITS.indexOf(c.suit);
+    if (c.type === 'jester') return require('./gameLogic').JESTER_SUITS.indexOf(c.suit);
+    return 99;
+  };
+
+  const assigned = tiedIndices.map((pi, i) => ({ playerIndex: pi, name: room.players[pi].name, card: cards[i] }));
+  assigned.sort((a, b) => {
+    const rd = cRank(b.card) - cRank(a.card);
+    if (rd !== 0) return rd;
+    return suitRankFn(a.card) - suitRankFn(b.card);
+  });
+
+  room.s2TiebreakerCards = assigned;
+  room.s2DealerIndex = assigned[0].playerIndex;
+  room.state = 's2_tiebreaker';
+  broadcast(room);
+}
+
+function startStage2Lobby(room) {
+  room.state = 's2_lobby';
+  broadcast(room);
+}
+
+function startStage2(room) {
+  room.stage = 2;
+  const n = room.s2N;
+  const { hands, trumpCard, trumpValue } = dealStage2(room.players.length, n);
+  room.s2Hands = hands;
+  room.s2TrumpCard = trumpCard;
+  room.s2TrumpValue = trumpValue;
+  room.s2Bids = {};
+  room.s2Tricks = {};
+  room.s2CurrentTrick = [];
+  room.s2CurrentTrickPlayed = new Set();
+  room.s2RoundScore = null;
+
+  for (let i = 0; i < room.players.length; i++) room.s2Tricks[i] = 0;
+
+  addEvent(room, `Дразів begins! Dealer: ${room.players[room.s2DealerIndex].name}`, 'round');
+
+  if (trumpValue === 'dealer_choice') {
+    room.state = 's2_waiting_trump';
+    room.s2CurrentPlayerIndex = room.s2DealerIndex;
+  } else {
+    if (trumpValue !== null) addEvent(room, `Trump value: ${trumpValue}`, 'event');
+    else addEvent(room, 'No trump value this round', 'event');
+    startS2Bidding(room);
+  }
+  broadcast(room);
+}
+
+
+function startS2Play(room) {
+  const n = room.players.length;
+  const total = Object.values(room.s2Bids).reduce((s, b) => s + b, 0);
+  // Under: dealer leads. Over: player to dealer's left leads (dealer plays 2nd)
+  if (total < room.s2N) {
+    room.s2CurrentPlayerIndex = room.s2DealerIndex;
+  } else {
+    room.s2CurrentPlayerIndex = nextPlayer(room, room.s2DealerIndex);
+  }
+  room.s2TrickLeaderIndex = room.s2CurrentPlayerIndex;
+  room.s2CurrentTrick = [];
+  room.s2CurrentTrickPlayed = new Set();
+  room.state = 's2_playing';
+}
+
+function startS2Bidding(room) {
+  room.state = 's2_bidding';
+  // Dealer bids first
+  room.s2CurrentPlayerIndex = room.s2DealerIndex;
+}
+
+function endS2Round(room) {
+  const n = room.players.length;
+  const scores = [];
+  for (let i = 0; i < n; i++) {
+    const bid = room.s2Bids[i];
+    const won = room.s2Tricks[i];
+    const delta = calculateScore(bid, won);
+    const s2Score = delta; // just this round's score
+    scores.push({ playerIndex: i, name: room.players[i].name, bid, won, delta });
+    addEvent(room, `${room.players[i].name}: bid ${bid}, won ${won} → ${delta > 0 ? '+' : ''}${delta}`, 'event');
+  }
+  room.s2RoundScore = scores;
+
+  // Compute final rankings
+  const finalData = room.players.map((p, i) => {
+    const s1 = room.stage1Scores.find(s => s.playerIndex === i);
+    const s2 = scores.find(s => s.playerIndex === i);
+    return {
+      playerIndex: i,
+      name: p.name,
+      stage1Score: s1.score,
+      stage2Score: s2.delta,
+      dead: s1.dead,
+      deathCount: s1.deathCount || 0,
+      reviveCount: s1.reviveCount || 0,
+    };
+  });
+
+  const ranked = rankFinalScores(finalData);
+
+  // Determine titles
+  const winner1Idx = ranked.findIndex(r => r.catRank === ranked[0].catRank && r.product === ranked[0].product);
+  // Stage 1 winner(s)
+  const s1MaxScore = Math.max(...room.stage1Scores.filter(s => !s.dead).map(s => s.score),
+    ...room.stage1Scores.filter(s => s.dead).map(s => s.score));
+  // Actually: stage1 winner = top of finalRanking (already computed)
+  const s1WinnerName = room.finalRanking[0].name;
+
+  ranked.forEach((r, rank) => {
+    const isS1Winner = r.name === s1WinnerName;
+    const isFinalWinner = rank === 0;
+    const neverDied = r.deathCount === 0;
+    const diedAndRevived = r.deathCount > 0 && r.reviveCount > 0;
+    const diedNoRevival = r.deathCount > 0 && r.reviveCount === 0;
+
+    let title = null;
+    if (isS1Winner && isFinalWinner) {
+      title = neverDied ? 'Wizard + Дразів' : 'Super Wizard + Супер Дразів';
+    } else if (isS1Winner && !isFinalWinner) {
+      title = neverDied ? 'Wizard' : 'Super Wizard';
+    } else if (!isS1Winner && isFinalWinner) {
+      if (diedNoRevival) title = 'Super Jester';
+      else title = 'Jester';
+    }
+    r.title = title;
+  });
+
+  room.finalRankingWithTitles = ranked;
+  room.state = 'final_end';
   broadcast(room);
 }
 
@@ -673,6 +902,163 @@ io.on('connection', (socket) => {
         broadcast(room);
       }
     }, 1000);
+  });
+
+
+  // ── STAGE 2: ДРАЗІВ HANDLERS ─────────────────────────────────────────────
+
+  socket.on('start_stage2', () => {
+    const room = rooms[socket.roomCode];
+    if (!room || room.state !== 'stage1_end') return;
+    if (room.players.findIndex(p => p.id === socket.id) !== 0) return; // host only
+    // Check for Stage 1 tiebreaker
+    const top = room.finalRanking[0];
+    const topScore = top.score;
+    const topAlive = !top.dead;
+    const tied = room.finalRanking.filter(p => p.score === topScore && !p.dead);
+    if (tied.length > 1) {
+      doStage2Tiebreaker(room);
+    } else {
+      room.s2DealerIndex = room.players.findIndex(p => p.name === room.finalRanking[0].name);
+      startStage2Lobby(room);
+    }
+  });
+
+  socket.on('skip_stage2', () => {
+    const room = rooms[socket.roomCode];
+    if (!room || room.state !== 'stage1_end') return;
+    if (room.players.findIndex(p => p.id === socket.id) !== 0) return;
+    // End game with Stage 1 scores only
+    room.state = 'game_end';
+    broadcast(room);
+  });
+
+  socket.on('s2_set_n', ({ n }) => {
+    const room = rooms[socket.roomCode];
+    if (!room || room.state !== 's2_lobby') return;
+    if (room.players.findIndex(p => p.id === socket.id) !== room.s2DealerIndex) return;
+    const maxN = Math.floor((60 - 1) / room.players.length);
+    if (!Number.isInteger(n) || n < 1 || n > maxN) return;
+    room.s2N = n;
+    startStage2(room);
+  });
+
+  socket.on('s2_set_trump', ({ value }) => {
+    const room = rooms[socket.roomCode];
+    if (!room || room.state !== 's2_waiting_trump') return;
+    if (room.players.findIndex(p => p.id === socket.id) !== room.s2DealerIndex) return;
+    if (!Number.isInteger(value) || value < 2 || value > 14) return;
+    room.s2TrumpValue = value;
+    addEvent(room, `Trump value set to ${value} by ${room.players[room.s2DealerIndex].name}`, 'event');
+    startS2Bidding(room);
+    broadcast(room);
+  });
+
+  socket.on('s2_place_bid', ({ bid }) => {
+    const room = rooms[socket.roomCode];
+    if (!room || room.state !== 's2_bidding') return;
+    const myIndex = room.players.findIndex(p => p.id === socket.id);
+    if (myIndex !== room.s2CurrentPlayerIndex) return;
+    const n = room.players.length;
+    const maxBid = room.s2N;
+    if (!Number.isInteger(bid) || bid < 0 || bid > maxBid) return;
+    room.s2Bids[myIndex] = bid;
+
+    // Determine next player (counter-clockwise = previous index)
+    const prev = (myIndex - 1 + n) % n;
+    // Check if all have bid
+    let allBid = true;
+    let next = prev;
+    let checked = 0;
+    // Count from dealer going counter-clockwise
+    let cur = room.s2DealerIndex;
+    let bidCount = 0;
+    for (let i = 0; i < n; i++) {
+      if (room.s2Bids[cur] !== undefined) bidCount++;
+      cur = (cur - 1 + n) % n;
+    }
+    if (bidCount >= n) {
+      // All bids placed — check dealer adjustment
+      const total = Object.values(room.s2Bids).reduce((s, b) => s + b, 0);
+      if (total === room.s2N) {
+        // Last bid made total = n, dealer must adjust ±1
+        room.state = 's2_dealer_adjust';
+        room.s2CurrentPlayerIndex = room.s2DealerIndex;
+      } else {
+        const ouText = total > room.s2N ? `+${total - room.s2N} over` : `${total - room.s2N} under`;
+        addEvent(room, `Дразів bidding done — ${ouText}`, 'event');
+        room.s2OverUnder = total - room.s2N;
+        startS2Play(room);
+      }
+    } else {
+      // Next bidder counter-clockwise
+      room.s2CurrentPlayerIndex = (myIndex - 1 + n) % n;
+    }
+    broadcast(room);
+  });
+
+  socket.on('s2_dealer_adjust', ({ adjustment }) => {
+    const room = rooms[socket.roomCode];
+    if (!room || room.state !== 's2_dealer_adjust') return;
+    const myIndex = room.players.findIndex(p => p.id === socket.id);
+    if (myIndex !== room.s2DealerIndex) return;
+    if (adjustment !== 1 && adjustment !== -1) return;
+    room.s2Bids[room.s2DealerIndex] += adjustment;
+    if (room.s2Bids[room.s2DealerIndex] < 0 || room.s2Bids[room.s2DealerIndex] > room.s2N) {
+      // Reject invalid adjustment
+      room.s2Bids[room.s2DealerIndex] -= adjustment;
+      return;
+    }
+    const total = Object.values(room.s2Bids).reduce((s, b) => s + b, 0);
+    const ouText = total > room.s2N ? `+${total - room.s2N} over` : `${total - room.s2N} under`;
+    addEvent(room, `Дразів bidding done — ${ouText}`, 'event');
+    room.s2OverUnder = total - room.s2N;
+    startS2Play(room);
+    broadcast(room);
+  });
+
+  socket.on('s2_play_card', ({ cardIndex }) => {
+    const room = rooms[socket.roomCode];
+    if (!room || room.state !== 's2_playing') return;
+    const myIndex = room.players.findIndex(p => p.id === socket.id);
+    if (myIndex !== room.s2CurrentPlayerIndex) return;
+    if (room.s2CurrentTrickPlayed.has(myIndex)) return;
+    const hand = room.s2Hands[myIndex];
+    if (!hand || cardIndex < 0 || cardIndex >= hand.length) return;
+    const card = hand[cardIndex];
+    if (!isValidPlay2(hand, card, room.s2CurrentTrick)) {
+      return socket.emit('error', 'Invalid play — must follow led value');
+    }
+    room.state = 's2_playing_locked';
+    room.s2CurrentTrickPlayed.add(myIndex);
+    room.s2Hands[myIndex] = hand.filter((_, i) => i !== cardIndex);
+    room.s2CurrentTrick.push({ playerIndex: myIndex, card });
+    const n = room.players.length;
+    if (room.s2CurrentTrick.length === n) {
+      const winnerIndex = determineTrickWinner2(room.s2CurrentTrick, room.s2TrumpValue);
+      room.s2Tricks[winnerIndex]++;
+      const winnerName = room.players[winnerIndex].name;
+      addEvent(room, `${winnerName} won the trick`, 'trick');
+      room.state = 's2_playing';
+      broadcast(room);
+      const totalTricks = Object.values(room.s2Tricks).reduce((s, t) => s + t, 0);
+      if (totalTricks >= room.s2N) {
+        setTimeout(() => endS2Round(room), 2500);
+      } else {
+        setTimeout(() => {
+          room.s2CurrentTrick = [];
+          room.s2CurrentTrickPlayed = new Set();
+          room.s2CurrentPlayerIndex = winnerIndex;
+          room.s2TrickLeaderIndex = winnerIndex;
+          room.state = 's2_playing';
+          broadcast(room);
+        }, 2500);
+      }
+    } else {
+      room.s2CurrentPlayerIndex = nextPlayer(room, myIndex);
+      room.state = 's2_playing';
+      broadcast(room);
+    }
   });
 
   socket.on('next_round', () => {
