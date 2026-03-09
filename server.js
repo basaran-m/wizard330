@@ -5,9 +5,8 @@ const { Server } = require('socket.io');
 const {
   buildGameDeck, drawSeatingCards, dealRound,
   determineTrickWinner, currentTrickWinner, effectiveLedSuit,
-  calculateScore, isValidPlay, isQueueCardPlayable,
-  isDishonorableSteal, getTrumpTiers, nextSuperTrumpSuit,
-  selectTarget, countWizardsInDeck, checkToggle,
+  calculateScore, isValidPlay, isDishonorableSteal, checkTensoring,
+  nextSuperTrumpSuit, selectTarget, checkToggle,
   sortHand, cardsMatch, cardRank, shuffle,
   SUITS, WIZARD_SUITS, JESTER_SUITS,
 } = require('./gameLogic');
@@ -22,15 +21,15 @@ const rooms = {};
 function createRoom(code) {
   return {
     code,
-    players: [],       // { id, name, score, dead, reviveCount, deathCount }
-    state: 'lobby',    // lobby | seating | waiting_trump | bidding | queue_select | deferred_queue | playing | round_end | awaiting_revival | game_end
+    players: [],
+    state: 'lobby',
     numRounds: null,
     gameDeck: [],
     remainder: [],
     currentRound: 0,
     dealerIndex: 0,
     hands: {},
-    queues: {},        // { playerIndex: [card, ...] } FIFO
+    queues: {},
     trumpCard: null,
     trumpSuit: null,
     superTrump: null,
@@ -41,25 +40,32 @@ function createRoom(code) {
     currentPlayerIndex: 0,
     trickLeaderIndex: 0,
     roundScores: [],
-    pendingRevival: null,
     overUnder: 0,
-    target: null,              // playerIndex or null
-    targetHistory: {},         // { playerIndex: [bool, bool, ...] } true = was target that round
-    lastTargetFailed: null,    // playerIndex who was target and failed last round
-    consecutiveTarget: {},     // { playerIndex: count }
-    seatingCards: [],          // drawn cards for seating
+    target: null,
+    targetHistory: {},
+    lastTargetFailed: null,
+    seatingCards: [],
     totalWizards: 0,
-    seenWizards: {},
+    seenWizards: {},        // { 'suit': roundsSeenIn[] } to detect duplicates
     roundWizardsPlayed: 0,
-    dishonorablePending: null, // { playerIndex, cardsLeft } waiting for queue selection
-    deferredQueues: [],        // [{ playerIndex }] queues deferred to next round
-    stats: {},                 // { playerIndex: { fails, wizards, jesters, superTrumps, queues, steals, targeted, targetFails } }
+    dishonorablePending: null,
+    deferredQueues: [],
+    stats: {},
     finalRanking: null,
     lastTrickWinner: null,
-    lastDishonorableSteal: null, // { playerIndex, playerName } for display
-    scoreHistory: {},   // { playerIndex: [{round, score, failed}] }
-    deathRound: {},     // { playerIndex: round } — round they most recently died
+    lastTrickCard: null,    // { card, playerIndex } — card that won the trick
+    lastDishonorableSteal: null,
+    lastDishonorableNeedsQueue: false,
+    lastTensoring: null,    // { tensorerIndex, tensoredIndex }
+    scoreHistory: {},
+    deathRound: {},
+    eventLog: [],           // [{type, text, round}] for event window
   };
+}
+
+function addEvent(room, text, type = 'event') {
+  room.eventLog.push({ text, type, round: room.currentRound, ts: Date.now() });
+  if (room.eventLog.length > 60) room.eventLog = room.eventLog.slice(-60);
 }
 
 function initStats(room) {
@@ -89,7 +95,6 @@ function roomSummary(room) {
     currentPlayerIndex: room.currentPlayerIndex,
     trickLeaderIndex: room.trickLeaderIndex,
     roundScores: room.roundScores,
-    pendingRevival: room.pendingRevival,
     overUnder: room.overUnder,
     target: room.target,
     seatingCards: room.seatingCards,
@@ -101,10 +106,12 @@ function roomSummary(room) {
     stats: room.stats,
     finalRanking: room.finalRanking,
     lastTrickWinner: room.lastTrickWinner,
+    lastTrickCard: room.lastTrickCard,
     lastDishonorableSteal: room.lastDishonorableSteal,
-    scoreHistory: room.scoreHistory,
-    deathRound: room.deathRound,
+    lastDishonorableNeedsQueue: room.lastDishonorableNeedsQueue,
+    lastTensoring: room.lastTensoring,
     queues: room.queues,
+    eventLog: room.eventLog,
   };
 }
 
@@ -112,52 +119,12 @@ function broadcast(room) {
   const summary = roomSummary(room);
   room.players.forEach((p, i) => {
     const sock = io.sockets.sockets.get(p.id);
-    if (sock) {
-      sock.emit('game_state', {
-        ...summary,
-        myIndex: i,
-        myHand: room.hands[i] || [],
-      });
-    }
+    if (sock) sock.emit('game_state', { ...summary, myIndex: i, myHand: room.hands[i] || [] });
   });
 }
 
 function nextPlayer(room, idx) {
   return (idx + 1) % room.players.length;
-}
-
-// ── SEATING ──────────────────────────────────────────────────────────────────
-function doSeating(room) {
-  const n = room.players.length;
-  const cards = drawSeatingCards(n);
-  room.seatingCards = cards;
-
-  // Reorder players according to seating cards (highest = index 0 = dealer)
-  const newOrder = cards.map((card, rank) => ({
-    ...room.players[rank] || room.players[0],
-    _seatingCard: card,
-    _seatingRank: rank,
-  }));
-
-  // We drew n cards, assign one per player in current order then sort
-  // Actually: assign one card per current player, sort by card
-  const assigned = room.players.map((p, i) => ({ player: p, card: cards[i] }));
-  assigned.sort((a, b) => {
-    // highest card first
-    const rankA = cardRank(a.card);
-    const rankB = cardRank(b.card);
-    if (rankB !== rankA) return rankB - rankA;
-    // tiebreak: lower suitRank index = better
-    const suitA = getSuitRank(a.card);
-    const suitB = getSuitRank(b.card);
-    return suitA - suitB;
-  });
-
-  room.seatingCards = assigned.map(a => ({ player: a.player.name, card: a.card }));
-  room.players = assigned.map(a => a.player);
-  room.dealerIndex = 0;
-  room.state = 'seating';
-  broadcast(room);
 }
 
 function getSuitRank(card) {
@@ -167,16 +134,28 @@ function getSuitRank(card) {
   return 99;
 }
 
-// ── ROUND START ───────────────────────────────────────────────────────────────
+function doSeating(room) {
+  const cards = drawSeatingCards(room.players.length);
+  const assigned = room.players.map((p, i) => ({ player: p, card: cards[i] }));
+  assigned.sort((a, b) => {
+    const ra = cardRank(a.card), rb = cardRank(b.card);
+    if (rb !== ra) return rb - ra;
+    return getSuitRank(a.card) - getSuitRank(b.card);
+  });
+  room.seatingCards = assigned.map(a => ({ player: a.player.name, card: a.card }));
+  room.players = assigned.map(a => a.player);
+  room.dealerIndex = 0;
+  room.state = 'seating';
+  broadcast(room);
+}
+
 function startRound(room) {
   room.currentRound++;
   const n = room.players.length;
   const shuffled = shuffle(room.gameDeck);
-
   const { hands, trumpCard, trumpSuit, superTrump } = dealRound(
     shuffled, room.remainder, room.currentRound, n, room.numRounds
   );
-
   room.hands = hands;
   room.trumpCard = trumpCard;
   room.trumpSuit = trumpSuit;
@@ -185,54 +164,47 @@ function startRound(room) {
   room.tricks = {};
   room.roundWizardsPlayed = 0;
   room.lastDishonorableSteal = null;
+  room.lastDishonorableNeedsQueue = false;
+  room.lastTensoring = null;
   room.lastTrickWinner = null;
-  for (let i = 0; i < n; i++) {
-    room.tricks[i] = 0;
-    room.queues[i] = room.queues[i] || [];
-  }
+  room.lastTrickCard = null;
   room.currentTrick = [];
+  room.dishonorablePending = null;
+  for (let i = 0; i < n; i++) room.tricks[i] = 0;
 
-  // Check toggle
   const toggleTriggered = checkToggle(trumpCard, room.currentRound);
   if (toggleTriggered) room.toggleState = !room.toggleState;
 
-  // Select target
-  room.target = selectTarget(room.players, room.lastTargetFailed, room.lastTargetFailed, room.targetHistory);
+  room.target = selectTarget(room.players, room.lastTargetFailed, room.targetHistory);
   if (room.target !== null) {
     room.stats[room.target].targeted++;
-    room.targetHistory[room.target] = [...(room.targetHistory[room.target] || []), true];
-    // Update others' history
     room.players.forEach((_, i) => {
-      if (i !== room.target) {
-        room.targetHistory[i] = [...(room.targetHistory[i] || []), false];
-      }
+      room.targetHistory[i] = [...(room.targetHistory[i] || []), i === room.target];
     });
   }
+
+  const dealer = room.players[room.dealerIndex].name;
+  addEvent(room, `Round ${room.currentRound} — ${dealer} is dealing`, 'round');
+  if (room.target !== null) addEvent(room, `🎯 Target: ${room.players[room.target].name}`, 'target');
 
   room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
   room.trickLeaderIndex = room.currentPlayerIndex;
 
-  if (trumpSuit === 'dealer_choice') {
-    room.state = 'waiting_trump';
-  } else {
-    startBidding(room);
-  }
+  if (trumpSuit === 'dealer_choice') room.state = 'waiting_trump';
+  else startBidding(room);
 
   broadcast(room);
 }
 
 function startBidding(room) {
-  // Handle deferred queues (from previous round)
   if (room.deferredQueues && room.deferredQueues.length > 0) {
     room.state = 'deferred_queue';
-    broadcast(room);
     return;
   }
   room.state = 'bidding';
   room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
 }
 
-// ── END ROUND ─────────────────────────────────────────────────────────────────
 function endRound(room) {
   const n = room.players.length;
   const roundResult = [];
@@ -246,44 +218,45 @@ function endRound(room) {
     const failed = bid !== won;
 
     if (failed) room.stats[i].fails++;
-
-    // Target tracking
     if (room.target === i && failed) {
       room.lastTargetFailed = i;
       room.stats[i].targetFails++;
-    } else {
-      if (room.target !== i) {
-        // don't update lastTargetFailed if this player wasn't target
-      }
+    } else if (room.target !== null && room.target !== i) {
+      // lastTargetFailed unchanged
     }
 
-    // Record score history before applying death/revival
     room.scoreHistory[i] = room.scoreHistory[i] || [];
     room.scoreHistory[i].push({ round: room.currentRound, score: newScore, failed });
 
-    const deathEvent = checkDeathAndRevival(room, i, newScore);
-    if (deathEvent === 'died') {
-      room.deathRound[i] = room.currentRound;
+    const isDead = room.players[i].dead;
+    if (newScore === 330) {
+      if (!isDead) {
+        room.players[i].dead = true;
+        room.players[i].deathCount = (room.players[i].deathCount || 0) + 1;
+        room.deathRound[i] = room.currentRound;
+        room.players[i].score = newScore;
+        roundResult.push({ playerIndex: i, bid, won, delta, newScore, deathEvent: 'died', dead: true });
+        addEvent(room, `💀 ${room.players[i].name} hit 330 and died!`, 'death');
+      } else {
+        // Revival
+        room.players[i].dead = false;
+        room.players[i].reviveCount = (room.players[i].reviveCount || 0) + 1;
+        const dn = room.deathRound[i] || 0;
+        const history = (room.scoreHistory[i] || []).filter(h => h.round > dn && h.round <= room.currentRound);
+        const maxDist = history.reduce((max, h) => Math.max(max, Math.abs(h.score - 330)), 0);
+        const missedBids = history.filter(h => h.failed).length;
+        const revivalScore = 330 + maxDist + 20 * missedBids;
+        room.players[i].score = revivalScore;
+        roundResult.push({ playerIndex: i, bid, won, delta, newScore: revivalScore, deathEvent: 'revived', dead: false });
+        addEvent(room, `⚡ ${room.players[i].name} revived with score ${revivalScore}!`, 'revival');
+        revivals.push(i);
+      }
+    } else {
+      room.players[i].score = newScore;
+      roundResult.push({ playerIndex: i, bid, won, delta, newScore, deathEvent: null, dead: room.players[i].dead });
     }
-    if (deathEvent === 'revived') {
-      // Calculate revival score
-      const dn = room.deathRound[i] || 0;
-      const dm = room.currentRound;
-      const history = (room.scoreHistory[i] || []).filter(h => h.round > dn && h.round <= dm);
-      const maxDist = history.reduce((max, h) => Math.max(max, Math.abs(h.score - 330)), 0);
-      const missedBids = history.filter(h => h.failed).length;
-      const revivalScore = 330 + maxDist + 20 * missedBids;
-      room.players[i].score = revivalScore;
-      roundResult.push({ playerIndex: i, bid, won, delta, newScore: revivalScore, deathEvent, dead: room.players[i].dead, revivalScore });
-      revivals.push(i);
-      continue;
-    }
-    room.players[i].score = newScore;
-    roundResult.push({ playerIndex: i, bid, won, delta, newScore, deathEvent, dead: room.players[i].dead });
-    if (deathEvent === 'revived') revivals.push(i);
   }
 
-  // If target didn't fail, clear lastTargetFailed restriction
   if (room.target !== null) {
     const targetFailed = room.bids[room.target] !== room.tricks[room.target];
     if (!targetFailed) room.lastTargetFailed = null;
@@ -300,23 +273,6 @@ function endRound(room) {
   }
 }
 
-function checkDeathAndRevival(room, playerIndex, newScore) {
-  const DEATH_SCORE = 330;
-  const player = room.players[playerIndex];
-  if (newScore === DEATH_SCORE) {
-    if (!player.dead) {
-      player.dead = true;
-      player.deathCount = (player.deathCount || 0) + 1;
-      return 'died';
-    } else {
-      player.dead = false;
-      player.reviveCount = (player.reviveCount || 0) + 1;
-      return 'revived';
-    }
-  }
-  return null;
-}
-
 function endGame(room) {
   room.state = 'game_end';
   const ranked = [...room.players].map((p, i) => ({ ...p, originalIndex: i }));
@@ -329,7 +285,21 @@ function endGame(room) {
   broadcast(room);
 }
 
-// ── SOCKET EVENTS ─────────────────────────────────────────────────────────────
+function cardDisplayName(card) {
+  if (!card) return '?';
+  if (card.type === 'wizard') {
+    const v = { star: '*', grape: 'O', bee: 'B', seahorse: 'C' }[card.suit] || card.suit;
+    return `Wizard ${v}`;
+  }
+  if (card.type === 'jester') {
+    const v = { hex: 'X', knight: 'N', atlas: 'A', dortmund: 'D' }[card.suit] || card.suit;
+    return `Jester ${v}`;
+  }
+  const val = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }[card.value] || card.value;
+  const suit = { spades: '♠', hearts: '♥', clubs: '♣', diamonds: '♦' }[card.suit] || card.suit;
+  return `${val}${suit}`;
+}
+
 io.on('connection', (socket) => {
 
   socket.on('create_room', ({ name }) => {
@@ -357,8 +327,7 @@ io.on('connection', (socket) => {
   socket.on('set_num_rounds', ({ numRounds }) => {
     const room = rooms[socket.roomCode];
     if (!room || room.state !== 'lobby') return;
-    const myIndex = room.players.findIndex(p => p.id === socket.id);
-    if (myIndex !== 0) return;
+    if (room.players.findIndex(p => p.id === socket.id) !== 0) return;
     const max = Math.floor(120 / room.players.length);
     room.numRounds = Math.max(1, Math.min(parseInt(numRounds) || max, max));
     broadcast(room);
@@ -367,21 +336,16 @@ io.on('connection', (socket) => {
   socket.on('start_game', () => {
     const room = rooms[socket.roomCode];
     if (!room) return;
-    const myIndex = room.players.findIndex(p => p.id === socket.id);
-    if (myIndex !== 0) return;
+    if (room.players.findIndex(p => p.id === socket.id) !== 0) return;
     if (room.players.length < 2) return socket.emit('error', 'Need at least 2 players');
     if (!room.numRounds) room.numRounds = Math.floor(120 / room.players.length);
-
-    // Do seating first
     doSeating(room);
   });
 
   socket.on('confirm_seating', () => {
     const room = rooms[socket.roomCode];
     if (!room || room.state !== 'seating') return;
-    const myIndex = room.players.findIndex(p => p.id === socket.id);
-    if (myIndex !== 0) return; // host confirms
-
+    if (room.players.findIndex(p => p.id === socket.id) !== 0) return;
     initStats(room);
     const { gameDeck, remainder } = buildGameDeck(room.players.length, room.numRounds);
     room.gameDeck = gameDeck;
@@ -394,11 +358,10 @@ io.on('connection', (socket) => {
   socket.on('set_trump', ({ suit }) => {
     const room = rooms[socket.roomCode];
     if (!room || room.trumpSuit !== 'dealer_choice') return;
-    const myIndex = room.players.findIndex(p => p.id === socket.id);
-    if (myIndex !== room.dealerIndex) return;
+    if (room.players.findIndex(p => p.id === socket.id) !== room.dealerIndex) return;
     room.trumpSuit = suit;
-    room.state = 'bidding';
-    room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
+    addEvent(room, `Trump set to ${suit} by ${room.players[room.dealerIndex].name}`, 'event');
+    startBidding(room);
     broadcast(room);
   });
 
@@ -411,53 +374,48 @@ io.on('connection', (socket) => {
     const bidNum = parseInt(bid);
     const isDealer = myIndex === room.dealerIndex;
     if (isDealer) {
-      const otherBidsSum = Object.values(room.bids).reduce((s, b) => s + b, 0);
-      if (otherBidsSum + bidNum === room.currentRound) {
+      const otherSum = Object.values(room.bids).reduce((s, b) => s + b, 0);
+      if (otherSum + bidNum === room.currentRound)
         return socket.emit('error', `Dealer can't bid ${bidNum} — bids would sum to ${room.currentRound}`);
-      }
     }
-
     room.bids[myIndex] = bidNum;
 
     const n = room.players.length;
     let next = nextPlayer(room, myIndex);
-    let found = false;
+    let allIn = true;
     for (let i = 0; i < n; i++) {
-      if (room.bids[next] === undefined) { found = true; break; }
+      if (room.bids[next] === undefined) { allIn = false; break; }
       next = nextPlayer(room, next);
     }
 
-    if (!found) {
-      // All bids in — calculate over/under
+    if (allIn) {
       const totalBids = Object.values(room.bids).reduce((s, b) => s + b, 0);
       room.overUnder = totalBids - room.currentRound;
+      const ouText = room.overUnder > 0 ? `+${room.overUnder} over` : room.overUnder < 0 ? `${room.overUnder} under` : 'exactly right';
+      addEvent(room, `Bidding done — ${ouText}`, 'event');
       room.state = 'playing';
       room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
       room.trickLeaderIndex = room.currentPlayerIndex;
     } else {
       room.currentPlayerIndex = next;
     }
-
     broadcast(room);
   });
 
-  // Deferred queue selection (start of play phase, next round)
   socket.on('select_deferred_queue', ({ cardIndex }) => {
     const room = rooms[socket.roomCode];
     if (!room || room.state !== 'deferred_queue') return;
     const myIndex = room.players.findIndex(p => p.id === socket.id);
     const deferred = room.deferredQueues[0];
     if (!deferred || deferred.playerIndex !== myIndex) return;
-
     const hand = room.hands[myIndex];
     if (cardIndex < 0 || cardIndex >= hand.length) return;
-
     const card = hand[cardIndex];
     room.queues[myIndex].push(card);
     room.hands[myIndex] = hand.filter((_, i) => i !== cardIndex);
     room.stats[myIndex].queues++;
     room.deferredQueues.shift();
-
+    addEvent(room, `${room.players[myIndex].name} queued ${cardDisplayName(card)} (deferred)`, 'queue');
     if (room.deferredQueues.length > 0) {
       broadcast(room);
     } else {
@@ -469,6 +427,7 @@ io.on('connection', (socket) => {
 
   socket.on('play_card', ({ cardIndex }) => {
     const room = rooms[socket.roomCode];
+    // Only accept plays in 'playing' state
     if (!room || room.state !== 'playing') return;
     const myIndex = room.players.findIndex(p => p.id === socket.id);
     if (myIndex !== room.currentPlayerIndex) return;
@@ -476,18 +435,16 @@ io.on('connection', (socket) => {
     const hand = room.hands[myIndex];
     if (!hand || cardIndex < 0 || cardIndex >= hand.length) return;
 
-    // Lock immediately
+    // Immediately lock so no double plays
     room.state = 'playing_locked';
 
     const card = hand[cardIndex];
     const myQueue = room.queues[myIndex] || [];
-    const { suit: ledSuit, locked } = effectiveLedSuit(room.currentTrick);
 
-    // Check if queue card is forced
+    // Check forced queue card
     if (myQueue.length > 0) {
       const qCard = myQueue[0];
-      if (isQueueCardPlayable(qCard, hand, room.currentTrick)) {
-        // Must play queue card — check if played card matches
+      if (isValidPlay(hand, qCard, room.currentTrick)) {
         if (!cardsMatch(card, qCard)) {
           room.state = 'playing';
           return socket.emit('error', 'You must play your queued card!');
@@ -500,87 +457,104 @@ io.on('connection', (socket) => {
       return socket.emit('error', 'Invalid play — must follow suit');
     }
 
-    // Update stats when card hits table
+    // Remove from hand
+    room.hands[myIndex] = hand.filter((_, i) => i !== cardIndex);
+
+    // If it was the queued card, dequeue it
+    if (myQueue.length > 0 && cardsMatch(card, myQueue[0])) {
+      room.queues[myIndex] = myQueue.slice(1);
+    }
+
+    // Stats
     if (card.type === 'wizard') {
       room.stats[myIndex].wizards++;
       room.roundWizardsPlayed++;
-      // Track distinct wizards seen: only increment totalWizards on confirmed new distinct
-      const wizKey = `wizard_${card.suit}`;
-      room.seenWizards[wizKey] = (room.seenWizards[wizKey] || 0) + 1;
-      if (room.seenWizards[wizKey] === 1) {
-        // First time this wizard suit seen — could be 1 or 2 in deck, count as 1 confirmed
-        room.totalWizards++;
-      } else if (room.seenWizards[wizKey] === 2) {
-        // Second copy played — confirms 2 distinct copies exist
-        room.totalWizards++;
+      // Distinct wizard tracking: only count new distinct per round
+      const wizKey = card.suit;
+      if (!room.seenWizards[wizKey]) room.seenWizards[wizKey] = [];
+      const seenThisRound = room.seenWizards[wizKey].includes(room.currentRound);
+      if (!seenThisRound) {
+        if (room.seenWizards[wizKey].length === 0) {
+          // First ever sighting — count 1
+          room.totalWizards++;
+        } else {
+          // Seen in a previous round — now confirmed a second distinct copy
+          room.totalWizards++;
+        }
+        room.seenWizards[wizKey].push(room.currentRound);
+      }
+      // If seen twice in same round, already counted as 2 (second occurrence in same round)
+      if (seenThisRound) {
+        // already at 2 from when we first saw it this round — no more increment
       }
     }
     if (card.type === 'jester') room.stats[myIndex].jesters++;
     if (room.superTrump && cardsMatch(card, room.superTrump)) room.stats[myIndex].superTrumps++;
 
-    // Remove from hand (or queue if it was the queue card)
-    const queueIdx = (myQueue.length > 0 && cardsMatch(card, myQueue[0])) ? 0 : -1;
-    if (queueIdx >= 0) {
-      room.queues[myIndex] = myQueue.slice(1);
-    }
-    room.hands[myIndex] = hand.filter((_, i) => i !== cardIndex);
-
-    // Get current winning play before adding this card (for dishonorable check)
-    const prevWinner = currentTrickWinner(room.currentTrick,
-      room.trumpSuit === 'dealer_choice' ? null : room.trumpSuit, room.superTrump);
-
+    // Check dishonorable steal BEFORE adding to trick
     room.currentTrick.push({ playerIndex: myIndex, card });
 
-    // Toggle super trump cycling: if current super trump was played, advance it
-    if (room.toggleState && room.superTrump && cardsMatch(card, room.superTrump)) {
-      const nextSuit = nextSuperTrumpSuit(room.superTrump);
-      room.superTrump = { ...room.superTrump, suit: nextSuit };
-    }
-
-    // Check dishonorable steal
     const effectiveTrump = room.trumpSuit === 'dealer_choice' ? null : room.trumpSuit;
-    const { suit: trickLedSuit } = effectiveLedSuit(room.currentTrick.slice(0, -1)); // before this card
-    const isDishonorable = isDishonorableSteal(
-      card, trickLedSuit, effectiveTrump, room.trumpSuit === 'dealer_choice' ? null : room.superTrump,
-      prevWinner, room.currentTrick, room.gameDeck
-    );
-
+    const isDishonorable = isDishonorableSteal(card, room.currentTrick, effectiveTrump, room.superTrump);
+    console.log(`[STEAL CHECK] player=${myIndex} card=${card.type}/${card.suit}/${card.value} trump=${effectiveTrump} trickLen=${room.currentTrick.length} isDishonorable=${isDishonorable}`);
     if (isDishonorable) {
       room.stats[myIndex].steals++;
       room.lastDishonorableSteal = { playerIndex: myIndex, playerName: room.players[myIndex].name };
+      room.lastDishonorableNeedsQueue = false;
+      addEvent(room, `⚔ Dishonorable steal by ${room.players[myIndex].name}!`, 'steal');
+    }
+
+    // Toggle: if super trump was played, cycle it
+    if (room.toggleState && room.superTrump && cardsMatch(card, room.superTrump)) {
+      const nextSuit = nextSuperTrumpSuit(room.superTrump);
+      room.superTrump = { ...room.superTrump, suit: nextSuit };
+      addEvent(room, `🔀 Super trump cycled to ${nextSuit}!`, 'toggle');
     }
 
     const n = room.players.length;
 
     if (room.currentTrick.length === n) {
-      // Trick complete
+      // Trick complete — determine winner using final super trump state
       const winnerIndex = determineTrickWinner(room.currentTrick, effectiveTrump, room.superTrump);
       room.tricks[winnerIndex]++;
       room.lastTrickWinner = winnerIndex;
+      room.lastTrickCard = room.currentTrick.find(p => p.playerIndex === winnerIndex)?.card || null;
 
-      // Check if winner did a dishonorable steal
+      // Check tensoring
+      const tensoring = checkTensoring(room.currentTrick, effectiveTrump, room.superTrump);
+      if (tensoring) {
+        room.lastTensoring = tensoring;
+        const tensorerName = room.players[tensoring.tensorerIndex].name;
+        const tensoredName = room.players[tensoring.tensoredIndex].name;
+        addEvent(room, `💥 ${tensorerName} tensored ${tensoredName}!`, 'tensor');
+      } else {
+        room.lastTensoring = null;
+      }
+
+      const winnerName = room.players[winnerIndex].name;
+      addEvent(room, `${winnerName} won the trick with ${cardDisplayName(room.lastTrickCard)}`, 'trick');
+
+      // If dishonorable steal AND this player won, need queue
       if (isDishonorable && winnerIndex === myIndex) {
+        console.log(`[QUEUE] Dishonorable steal won by player ${myIndex}, cardsLeft=${room.hands[myIndex].length}`);
+        room.lastDishonorableNeedsQueue = true;
         const cardsLeft = room.hands[myIndex].length;
         if (cardsLeft <= 2) {
-          // Defer queue to next round
           room.deferredQueues = [...(room.deferredQueues || []), { playerIndex: myIndex }];
+          addEvent(room, `${room.players[myIndex].name} must queue a card next round`, 'queue');
           room.state = 'playing';
-          room.currentTrick = [...room.currentTrick]; // keep for display
           broadcast(room);
           setTimeout(() => {
             room.currentTrick = [];
+            room.lastDishonorableSteal = null;
+            room.lastDishonorableNeedsQueue = false;
             room.currentPlayerIndex = winnerIndex;
             const totalTricks = Object.values(room.tricks).reduce((s, t) => s + t, 0);
-            if (totalTricks >= room.currentRound) {
-              endRound(room);
-            } else {
-              room.state = 'playing';
-              broadcast(room);
-            }
-          }, 2000);
+            if (totalTricks >= room.currentRound) endRound(room);
+            else { room.state = 'playing'; broadcast(room); }
+          }, 2500);
           return;
         } else {
-          // Queue selection now
           room.dishonorablePending = { playerIndex: myIndex };
           room.state = 'queue_select';
           broadcast(room);
@@ -593,14 +567,17 @@ io.on('connection', (socket) => {
 
       const totalTricks = Object.values(room.tricks).reduce((s, t) => s + t, 0);
       if (totalTricks >= room.currentRound) {
-        setTimeout(() => endRound(room), 2000);
+        setTimeout(() => endRound(room), 2500);
       } else {
         setTimeout(() => {
           room.currentTrick = [];
           room.lastDishonorableSteal = null;
+          room.lastDishonorableNeedsQueue = false;
+          room.lastTensoring = null;
           room.currentPlayerIndex = winnerIndex;
+          room.state = 'playing';
           broadcast(room);
-        }, 2000);
+        }, 2500);
       }
     } else {
       room.currentPlayerIndex = nextPlayer(room, myIndex);
@@ -609,49 +586,58 @@ io.on('connection', (socket) => {
     }
   });
 
-  // Player selects card to queue after dishonorable steal
   socket.on('select_queue_card', ({ cardIndex }) => {
     const room = rooms[socket.roomCode];
     if (!room || room.state !== 'queue_select') return;
     const myIndex = room.players.findIndex(p => p.id === socket.id);
     if (!room.dishonorablePending || room.dishonorablePending.playerIndex !== myIndex) return;
-
     const hand = room.hands[myIndex];
     if (cardIndex < 0 || cardIndex >= hand.length) return;
-
     const card = hand[cardIndex];
     room.queues[myIndex].push(card);
     room.hands[myIndex] = hand.filter((_, i) => i !== cardIndex);
     room.stats[myIndex].queues++;
     room.dishonorablePending = null;
+    addEvent(room, `${room.players[myIndex].name} queued ${cardDisplayName(card)}`, 'queue');
 
     const winnerIndex = room.lastTrickWinner;
     const totalTricks = Object.values(room.tricks).reduce((s, t) => s + t, 0);
+    room.state = 'playing';
+    broadcast(room);
 
     setTimeout(() => {
       room.currentTrick = [];
       room.lastDishonorableSteal = null;
+      room.lastDishonorableNeedsQueue = false;
+      room.lastTensoring = null;
       if (totalTricks >= room.currentRound) {
         endRound(room);
       } else {
-        room.state = 'playing';
         room.currentPlayerIndex = winnerIndex;
+        room.state = 'playing';
         broadcast(room);
       }
-    }, 500);
-
-    broadcast(room);
+    }, 1000);
   });
 
   socket.on('next_round', () => {
     const room = rooms[socket.roomCode];
     if (!room || room.state !== 'round_end') return;
-    const myIndex = room.players.findIndex(p => p.id === socket.id);
-    if (myIndex !== room.dealerIndex) return;
+    if (room.players.findIndex(p => p.id === socket.id) !== room.dealerIndex) return;
     startRound(room);
   });
 
-  // Revival scores are now auto-calculated — no manual input needed
+  socket.on('send_chat', ({ text }) => {
+    const room = rooms[socket.roomCode];
+    if (!room || !text || !text.trim()) return;
+    const myIndex = room.players.findIndex(p => p.id === socket.id);
+    const name = room.players[myIndex]?.name || 'Unknown';
+    addEvent(room, text.trim(), 'chat', name);
+    // Patch: addEvent doesn't support 4th arg, fix inline
+    const last = room.eventLog[room.eventLog.length - 1];
+    last.sender = name;
+    broadcast(room);
+  });
 
   socket.on('disconnect', () => {
     const room = rooms[socket.roomCode];
@@ -662,4 +648,4 @@ io.on('connection', (socket) => {
 });
 
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => console.log(`Wizard server on port ${PORT}`));
+server.listen(PORT, () => console.log(`Wizard 330 server on port ${PORT}`));
