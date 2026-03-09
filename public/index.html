@@ -7,44 +7,41 @@
 <script src="/socket.io/socket.io.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet"/>
 <style>
-:root {
-  --bg:#0a0a0f; --surface:#12121a; --card-bg:#1a1a28; --border:#2e2e4a;
-  --gold:#c9a84c; --gold-light:#e8c76a; --gold-dim:#6b5a2a;
-  --red:#c0392b; --red-light:#e74c3c;
-  --text:#e8e0d0; --text-dim:#7a7060; --text-mid:#b0a890;
-  --wizard-color:#9b59b6; --jester-color:#e67e22;
-  --super-trump:#00e5ff; --dead-color:#c0392b; --green:#27ae60;
-  --target-color:#ff6b35;
-  --radius:12px; --card-w:82px; --card-h:118px;
+:root{
+  --bg:#0a0a0f;--surface:#12121a;--card-bg:#1a1a28;--border:#2e2e4a;
+  --gold:#c9a84c;--gold-light:#e8c76a;--gold-dim:#6b5a2a;
+  --red:#c0392b;--red-light:#e74c3c;
+  --text:#e8e0d0;--text-dim:#7a7060;--text-mid:#b0a890;
+  --wizard-color:#9b59b6;--jester-color:#e67e22;
+  --super-trump:#00e5ff;--dead-color:#c0392b;--green:#27ae60;
+  --target-color:#ff6b35;--chat-color:#5dade2;
+  --radius:12px;--card-w:82px;--card-h:118px;
 }
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:var(--bg);color:var(--text);font-family:'Crimson Pro',serif;min-height:100vh;overflow-x:hidden;}
 body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 20%,rgba(201,168,76,.04) 0%,transparent 60%),radial-gradient(ellipse at 80% 80%,rgba(155,89,182,.05) 0%,transparent 60%);pointer-events:none;z-index:0;}
-
 .screen{display:none;position:relative;z-index:1;}
 .screen.active{display:flex;}
 
-/* ── LOBBY ── */
+/* LOBBY */
 #lobby-screen{flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:2rem;}
 .logo{text-align:center;margin-bottom:3rem;}
 .logo h1{font-family:'Cinzel Decorative',serif;font-size:clamp(2.5rem,6vw,4rem);color:var(--gold);letter-spacing:.08em;text-shadow:0 0 40px rgba(201,168,76,.3);}
-.logo p{color:var(--text-dim);font-style:italic;font-size:1.1rem;margin-top:.5rem;letter-spacing:.2em;text-transform:uppercase;}
 .lobby-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:2rem;width:100%;max-width:420px;position:relative;overflow:hidden;}
 .lobby-box::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--gold),transparent);}
 .tab-row{display:flex;margin-bottom:1.5rem;border:1px solid var(--border);border-radius:8px;overflow:hidden;}
 .tab-btn{flex:1;padding:.6rem;background:transparent;border:none;color:var(--text-dim);font-family:'Crimson Pro',serif;font-size:1rem;cursor:pointer;}
 .tab-btn.active{background:var(--gold-dim);color:var(--gold-light);}
-.tab-content{display:none;} .tab-content.active{display:block;}
+.tab-content{display:none;}.tab-content.active{display:block;}
 .field{margin-bottom:1rem;}
 label{display:block;font-size:.8rem;letter-spacing:.15em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.4rem;}
-input,select{width:100%;background:var(--card-bg);border:1px solid var(--border);color:var(--text);padding:.6rem .9rem;border-radius:8px;font-family:'Crimson Pro',serif;font-size:1rem;outline:none;transition:border-color .2s;}
-input:focus,select:focus{border-color:var(--gold-dim);}
+input{width:100%;background:var(--card-bg);border:1px solid var(--border);color:var(--text);padding:.6rem .9rem;border-radius:8px;font-family:'Crimson Pro',serif;font-size:1rem;outline:none;transition:border-color .2s;}
+input:focus{border-color:var(--gold-dim);}
 .btn{display:inline-block;padding:.7rem 1.5rem;border:1px solid var(--gold-dim);background:linear-gradient(135deg,rgba(201,168,76,.12),rgba(201,168,76,.04));color:var(--gold-light);font-family:'Cinzel Decorative',serif;font-size:.85rem;letter-spacing:.08em;border-radius:8px;cursor:pointer;transition:all .2s;width:100%;text-align:center;}
 .btn:hover{background:linear-gradient(135deg,rgba(201,168,76,.25),rgba(201,168,76,.1));border-color:var(--gold);box-shadow:0 0 20px rgba(201,168,76,.15);}
-.btn:disabled{opacity:.4;cursor:not-allowed;}
 .error-msg{color:var(--red-light);font-size:.9rem;margin-top:.5rem;min-height:1.2em;}
 
-/* ── WAITING ── */
+/* WAITING */
 #waiting-screen{flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:2rem;}
 .room-code-display{font-family:'Times New Roman',Times,serif;font-size:3.5rem;color:var(--gold);letter-spacing:.3em;text-shadow:0 0 30px rgba(201,168,76,.4);margin:1rem 0;font-weight:700;}
 .player-list{width:100%;max-width:400px;margin:1rem 0;}
@@ -56,88 +53,90 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 .round-chip{padding:.3rem .7rem;border-radius:999px;border:1px solid var(--border);background:var(--card-bg);color:var(--text-mid);font-family:'Crimson Pro',serif;font-size:.95rem;cursor:pointer;transition:all .15s;}
 .round-chip:hover{border-color:var(--gold-dim);color:var(--gold);}
 .round-chip.selected{border-color:var(--gold);background:var(--gold-dim);color:var(--gold-light);}
+.rounds-display{color:var(--text-mid);font-size:1rem;margin-top:.5rem;}
 
-/* ── SEATING SCREEN ── */
+/* SEATING */
 #seating-screen{flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:2rem;gap:1.5rem;}
 .seating-table{width:100%;max-width:500px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;}
 .seating-row{display:flex;align-items:center;justify-content:space-between;padding:.75rem 1.25rem;border-bottom:1px solid var(--border);font-size:1rem;}
 .seating-row:first-child{background:rgba(201,168,76,.08);}
 .seating-rank{color:var(--gold-dim);font-size:.85rem;width:1.5rem;}
 .seating-name{flex:1;color:var(--text);}
-.seating-card{font-size:.9rem;}
 
-/* ── GAME SCREEN ── */
+/* GAME */
 #game-screen{flex-direction:column;min-height:100vh;}
-.game-header{display:flex;align-items:center;justify-content:space-between;padding:.6rem 1.2rem;background:var(--surface);border-bottom:1px solid var(--border);flex-wrap:wrap;gap:.4rem;}
+.game-header{display:flex;align-items:center;justify-content:space-between;padding:.6rem 1.2rem;background:var(--surface);border-bottom:1px solid var(--border);}
 .game-title{font-family:'Cinzel Decorative',serif;font-size:1rem;color:var(--gold);}
-.header-info{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;font-size:.85rem;}
-.toggle-indicator{padding:.2rem .6rem;border-radius:999px;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;border:1px solid;}
+.game-body{flex:1;display:grid;grid-template-columns:280px 1fr 280px;padding:.6rem;gap:.6rem;overflow:auto;min-height:0;}
+
+/* SIDE PANELS */
+.side-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;overflow-y:auto;max-height:calc(100vh - 100px);font-size:1rem;}
+.panel-section{margin-bottom:1rem;}
+.panel-title{font-family:'Cinzel Decorative',serif;font-size:.8rem;color:var(--gold-dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.6rem;padding-bottom:.3rem;border-bottom:1px solid var(--border);}
+.score-row{display:flex;justify-content:space-between;align-items:center;padding:.5rem .3rem;border-bottom:1px solid rgba(46,46,74,.5);font-size:1rem;}
+.score-row.active-turn{background:rgba(201,168,76,.1);border-radius:4px;}
+.score-row.is-dead .p-name,.score-row.is-dead .p-score{color:var(--dead-color);}
+.p-name{color:var(--text-mid);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.p-score{color:var(--gold);font-weight:600;}
+.turn-arrow{color:var(--gold);margin-right:4px;animation:pulse 1s ease-in-out infinite;}
+.bid-row{display:flex;justify-content:space-between;padding:.45rem .3rem;border-bottom:1px solid rgba(46,46,74,.4);font-size:.95rem;}
+.bid-row.active-turn{background:rgba(201,168,76,.1);border-radius:4px;}
+.bid-row .p-name{color:var(--text-mid);}
+.bid-val{color:var(--gold);min-width:22px;text-align:center;}
+.tricks-val{color:var(--green);min-width:22px;text-align:center;}
+.toggle-indicator{padding:.25rem .7rem;border-radius:999px;font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;border:1px solid;display:inline-block;margin-top:.3rem;}
 .toggle-on{border-color:var(--super-trump);color:var(--super-trump);background:rgba(0,229,255,.08);}
 .toggle-off{border-color:var(--border);color:var(--text-dim);}
-.wizard-counters{display:flex;gap:.75rem;font-size:.8rem;color:var(--text-dim);}
-.wiz-count{padding:.2rem .5rem;border-radius:6px;background:rgba(155,89,182,.1);border:1px solid rgba(155,89,182,.3);color:var(--wizard-color);}
-.over-under-badge{padding:.2rem .6rem;border-radius:999px;font-size:.78rem;font-weight:600;}
+.over-under-badge{padding:.25rem .7rem;border-radius:999px;font-size:.9rem;font-weight:600;display:inline-block;}
 .over{background:rgba(231,76,60,.15);border:1px solid var(--red-light);color:var(--red-light);}
 .under{background:rgba(39,174,96,.15);border:1px solid var(--green);color:var(--green);}
 .exact{background:rgba(201,168,76,.15);border:1px solid var(--gold);color:var(--gold);}
+.trump-suit-red{color:var(--red-light);font-size:1.05rem;}
+.trump-suit-black{color:#ddd;font-size:1.05rem;}
+.super-trump-label{font-size:.95rem;color:var(--text-mid);margin-top:.3rem;}
+.super-trump-value{font-size:.95rem;color:var(--text);margin-top:.15rem;}
+.wiz-table{border-collapse:collapse;width:100%;margin-top:.4rem;font-size:.95rem;}
+.wiz-table th,.wiz-table td{padding:.3rem .5rem;text-align:center;border:1px solid var(--border);}
+.wiz-table th{color:var(--wizard-color);background:rgba(155,89,182,.08);}
+.wiz-table td{color:var(--text-mid);}
+.bid-sum-row{font-size:.9rem;color:var(--text-dim);padding:.3rem 0;text-align:right;}
 
-.game-body{flex:1;display:grid;grid-template-columns:180px 1fr 200px;padding:.75rem;gap:.75rem;overflow:auto;min-height:0;}
-@media(max-width:800px){.game-body{grid-template-columns:1fr;}.side-panel{display:none;}}
-
-/* ── SIDE PANELS ── */
-.side-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:.85rem;overflow-y:auto;max-height:calc(100vh - 110px);}
-.side-panel h3{font-family:'Cinzel Decorative',serif;font-size:.75rem;color:var(--gold-dim);letter-spacing:.1em;margin-bottom:.65rem;text-transform:uppercase;}
-.score-row{display:flex;justify-content:space-between;align-items:center;padding:.45rem .3rem;border-bottom:1px solid rgba(46,46,74,.5);border-radius:4px;transition:background .15s;font-size:.9rem;}
-.score-row.active-turn{background:rgba(201,168,76,.1);}
-.score-row .p-name{color:var(--text-mid);max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.score-row .p-score{color:var(--gold);font-weight:600;}
-.score-row.is-dead .p-name,.score-row.is-dead .p-score{color:var(--dead-color);}
-.turn-arrow{color:var(--gold);margin-right:3px;animation:pulse 1s ease-in-out infinite;}
-.target-star{color:var(--target-color);margin-left:3px;font-size:.9rem;}
-.bid-row{display:flex;justify-content:space-between;padding:.35rem .3rem;border-bottom:1px solid rgba(46,46,74,.4);font-size:.88rem;border-radius:4px;transition:background .15s;}
-.bid-row.active-turn{background:rgba(201,168,76,.1);}
-.bid-row .p-name{color:var(--text-mid);}
-.bid-val{color:var(--gold);min-width:18px;text-align:center;}
-.tricks-val{color:var(--green);min-width:18px;text-align:center;}
-
-/* ── CENTER ── */
-.center-area{display:flex;flex-direction:column;align-items:center;gap:.5rem;}
-
-/* ── TABLE VIEW ── */
-.table-container{position:relative;width:100%;max-width:680px;height:420px;}
-.table-oval{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:300px;height:170px;border:2px solid var(--border);border-radius:50%;background:rgba(18,18,26,.8);}
-.table-trick-cards{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-wrap:wrap;gap:5px;justify-content:center;align-items:center;max-width:280px;}
-.nameplate{position:absolute;transform:translate(-50%,-50%);background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:.3rem .6rem;text-align:center;min-width:80px;transition:all .25s;white-space:nowrap;}
-.nameplate.active-turn{border-color:var(--gold);box-shadow:0 0 16px rgba(201,168,76,.5),0 0 6px rgba(201,168,76,.3);animation:glow 1.2s ease-in-out infinite;}
-.nameplate.is-dead{border-color:var(--dead-color);opacity:.8;}
-.nameplate .np-name{font-size:.8rem;color:var(--text-mid);max-width:80px;overflow:hidden;text-overflow:ellipsis;}
-.nameplate .np-score{font-size:.75rem;color:var(--gold);font-weight:600;}
-.nameplate .np-bid{font-size:.7rem;color:var(--text-dim);}
-.nameplate.is-dead .np-name,.nameplate.is-dead .np-score{color:var(--dead-color);}
-.nameplate .np-target{color:var(--target-color);font-size:.7rem;}
-.nameplate .np-queue{font-size:.65rem;color:var(--jester-color);}
-
-/* ── STATUS ── */
-.status-area{text-align:center;min-height:36px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.2rem;}
-.status-main{font-size:1rem;color:var(--gold-light);}
-.over-under-msg{font-size:.9rem;font-weight:600;padding:.2rem .8rem;border-radius:8px;margin-top:.3rem;}
-
-/* ── BID PANEL ── */
-.bid-panel{background:var(--surface);border:1px solid var(--gold-dim);border-radius:var(--radius);padding:.8rem 1rem;display:none;width:100%;max-width:480px;box-shadow:0 4px 20px rgba(0,0,0,.4);}
+/* CENTER */
+.center-area{display:flex;flex-direction:column;align-items:center;gap:.4rem;}
+.status-area{text-align:center;min-height:32px;display:flex;align-items:center;justify-content:center;}
+.status-main{font-size:.95rem;color:var(--gold-light);}
+.bid-panel{background:var(--surface);border:1px solid var(--gold-dim);border-radius:var(--radius);padding:.8rem 1rem;display:none;width:100%;max-width:460px;box-shadow:0 4px 20px rgba(0,0,0,.4);}
 .bid-panel.visible{display:block;}
-.bid-panel-title{font-family:'Cinzel Decorative',serif;font-size:.82rem;color:var(--gold);margin-bottom:.4rem;}
-.bid-panel-info{font-size:.82rem;color:var(--text-mid);margin-bottom:.5rem;}
-.bid-chips{display:flex;flex-wrap:wrap;gap:.35rem;}
-.bid-chip{width:38px;height:38px;border-radius:50%;border:1.5px solid var(--border);background:var(--card-bg);color:var(--text);font-family:'Crimson Pro',serif;font-size:1rem;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;}
+.bid-panel-title{font-family:'Cinzel Decorative',serif;font-size:.82rem;color:var(--gold);margin-bottom:.3rem;}
+.bid-panel-info{font-size:.85rem;color:var(--text-mid);margin-bottom:.4rem;}
+.bid-chips{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.4rem;}
+.bid-chip{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--border);background:var(--card-bg);color:var(--text);font-family:'Crimson Pro',serif;font-size:1rem;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;}
 .bid-chip:hover{border-color:var(--gold);color:var(--gold);}
 .bid-chip.forbidden{opacity:.25;cursor:not-allowed;pointer-events:none;}
+.bid-sum-display{font-size:.85rem;color:var(--text-dim);margin-top:.3rem;}
 
-/* ── HAND ── */
-.hand-area{width:100%;padding:.75rem 0 .4rem;border-top:1px solid var(--border);}
+/* TABLE */
+.table-container{position:relative;width:100%;max-width:600px;height:400px;}
+.table-oval{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:260px;height:150px;border:2px solid var(--border);border-radius:50%;background:rgba(18,18,26,.8);}
+.table-trick-cards{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-wrap:wrap;gap:5px;justify-content:center;align-items:center;max-width:240px;}
+.nameplate{position:absolute;transform:translate(-50%,-50%);background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:.35rem .7rem;text-align:center;min-width:85px;transition:all .25s;white-space:nowrap;}
+.nameplate.active-turn{border-color:var(--gold);box-shadow:0 0 16px rgba(201,168,76,.5);animation:glow 1.2s ease-in-out infinite;}
+.nameplate.is-dead{border-color:var(--dead-color);opacity:.8;}
+.np-name{font-size:.85rem;color:var(--text-mid);max-width:90px;overflow:hidden;text-overflow:ellipsis;}
+.np-score{font-size:.8rem;color:var(--gold);font-weight:600;}
+.np-bid{font-size:.72rem;color:var(--text-dim);}
+.nameplate.is-dead .np-name,.nameplate.is-dead .np-score{color:var(--dead-color);}
+.np-queue{font-size:.68rem;color:var(--jester-color);}
+
+/* HAND */
+.hand-area{width:100%;padding:.6rem 0 .3rem;border-top:1px solid var(--border);}
 .hand-label{font-size:.78rem;letter-spacing:.2em;text-transform:uppercase;color:var(--text-dim);margin-bottom:.4rem;text-align:center;}
 .hand-cards{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:center;}
+.queue-area{width:100%;max-width:460px;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;min-height:22px;}
+.queue-label{font-size:.78rem;color:var(--jester-color);letter-spacing:.1em;text-transform:uppercase;}
+.queue-card-mini{display:inline-flex;align-items:center;gap:.2rem;padding:.2rem .5rem;border-radius:6px;border:1px solid var(--jester-color);font-size:.82rem;background:rgba(230,126,22,.08);color:var(--text);}
 
-/* ── CARD ── */
+/* CARDS */
 .card{width:var(--card-w);height:var(--card-h);border-radius:7px;border:1.5px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:transform .15s,box-shadow .15s,border-color .15s;user-select:none;font-family:'Crimson Pro',serif;font-weight:600;background:var(--card-bg);flex-shrink:0;}
 .card:hover{transform:translateY(-8px);box-shadow:0 12px 30px rgba(0,0,0,.5);}
 .card.disabled{cursor:default;opacity:.45;}
@@ -148,19 +147,12 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 .card.suit-clubs,.card.suit-spades{color:#ddd;}
 .card.type-wizard{background:linear-gradient(135deg,#1a0a2e,#2d1b4e);border-color:var(--wizard-color);color:var(--wizard-color);}
 .card.type-jester{background:linear-gradient(135deg,#1a0f00,#2e1e00);border-color:var(--jester-color);color:var(--jester-color);}
-.card.is-super-trump{border-color:var(--super-trump)!important;box-shadow:0 0 12px rgba(0,229,255,.3);}
 .card .card-value{font-size:1rem;line-height:1;}
 .card .card-suit-icon{font-size:1.3rem;line-height:1;}
 .card .card-special{font-size:.62rem;letter-spacing:.05em;text-transform:uppercase;}
 .card .card-variant{font-size:.78rem;font-weight:700;margin-top:2px;}
-.card .super-badge{position:absolute;top:3px;right:4px;font-size:.52rem;color:var(--super-trump);}
 
-/* Queue display */
-.queue-area{width:100%;max-width:480px;display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;min-height:24px;}
-.queue-label{font-size:.75rem;color:var(--jester-color);letter-spacing:.1em;text-transform:uppercase;margin-right:.25rem;}
-.queue-card-mini{display:inline-flex;align-items:center;gap:.2rem;padding:.2rem .5rem;border-radius:6px;border:1px solid var(--jester-color);font-size:.8rem;background:rgba(230,126,22,.08);color:var(--text);}
-
-/* ── MODALS ── */
+/* MODALS */
 .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:100;align-items:center;justify-content:center;}
 .modal-overlay.open{display:flex;}
 .modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:2rem;width:100%;max-width:420px;position:relative;overflow:hidden;}
@@ -171,17 +163,12 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 .suit-btn:hover{border-color:var(--gold);}
 .suit-btn.hearts,.suit-btn.diamonds{color:var(--red-light);}
 .suit-btn.clubs,.suit-btn.spades{color:#ddd;}
-
-/* Round end */
 .results-table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.9rem;}
 .results-table th{color:var(--text-dim);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;padding:.35rem;border-bottom:1px solid var(--border);text-align:left;}
 .results-table td{padding:.35rem;border-bottom:1px solid rgba(46,46,74,.4);}
-.delta-pos{color:var(--green);} .delta-neg{color:var(--red-light);}
-.death-badge,.revive-badge{display:inline-block;font-size:.6rem;padding:1px 5px;border-radius:999px;text-transform:uppercase;letter-spacing:.04em;margin-left:3px;}
-.death-badge{background:var(--red);color:white;}
-.revive-badge{background:var(--green);color:white;}
-
-/* Game end */
+.delta-pos{color:var(--green);}.delta-neg{color:var(--red-light);}
+.death-badge,.revive-badge{display:inline-block;font-size:.6rem;padding:1px 5px;border-radius:999px;text-transform:uppercase;margin-left:3px;}
+.death-badge{background:var(--red);color:white;}.revive-badge{background:var(--green);color:white;}
 .podium{display:flex;flex-direction:column;gap:.5rem;margin:1rem 0;}
 .podium-row{display:flex;align-items:center;gap:1rem;padding:.55rem .9rem;border-radius:8px;background:var(--card-bg);border:1px solid var(--border);}
 .podium-rank{font-family:'Cinzel Decorative',serif;font-size:1.1rem;color:var(--text-dim);width:2rem;text-align:center;}
@@ -192,28 +179,46 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 .podium-score{color:var(--gold);font-weight:600;}
 .podium-row.is-dead .podium-name,.podium-row.is-dead .podium-score{color:var(--dead-color);}
 .winner-banner{text-align:center;font-family:'Cinzel Decorative',serif;font-size:1rem;color:var(--gold-light);margin-bottom:1rem;text-shadow:0 0 20px rgba(201,168,76,.4);}
-
-/* Stats modal */
-.stats-table{width:100%;border-collapse:collapse;font-size:.82rem;margin-top:.5rem;}
-.stats-table th{color:var(--text-dim);font-size:.7rem;text-transform:uppercase;letter-spacing:.07em;padding:.3rem .4rem;border-bottom:1px solid var(--border);text-align:center;}
+.stats-table{width:100%;border-collapse:collapse;font-size:.9rem;}
+.stats-table th{color:var(--text-dim);font-size:.75rem;text-transform:uppercase;padding:.35rem .5rem;border-bottom:1px solid var(--border);text-align:center;}
 .stats-table th:first-child{text-align:left;}
-.stats-table td{padding:.3rem .4rem;border-bottom:1px solid rgba(46,46,74,.4);text-align:center;color:var(--text-mid);}
+.stats-table td{padding:.35rem .5rem;border-bottom:1px solid rgba(46,46,74,.4);text-align:center;color:var(--text-mid);}
 .stats-table td:first-child{text-align:left;color:var(--text);}
-.stats-btn{position:fixed;bottom:1rem;left:1rem;z-index:50;width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;}
+.stats-btn{position:fixed;bottom:5rem;left:1rem;z-index:50;width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;}
 .stats-btn:hover{border-color:var(--gold);color:var(--gold);}
 
-/* Notifications */
-.notif-area{position:fixed;bottom:1rem;right:1rem;z-index:200;display:flex;flex-direction:column;gap:.5rem;pointer-events:none;}
-.notif{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--gold);padding:.55rem .9rem;border-radius:8px;font-size:.88rem;animation:slideIn .3s ease,fadeOut .5s ease 2.5s forwards;max-width:280px;}
-.notif.error{border-left-color:var(--red-light);}
-.notif.death{border-left-color:var(--dead-color);}
-.notif.revival{border-left-color:var(--super-trump);}
-.notif.steal{border-left-color:var(--target-color);}
+/* EVENT / CHAT WINDOW */
+.event-window{position:fixed;bottom:1rem;right:1rem;z-index:50;width:320px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);display:none;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.5);}
+.event-window.open{display:flex;}
+.event-header{display:flex;align-items:center;justify-content:space-between;padding:.5rem .8rem;border-bottom:1px solid var(--border);}
+.event-header span{font-family:'Cinzel Decorative',serif;font-size:.75rem;color:var(--gold-dim);}
+.event-header button{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:1rem;}
+.event-log{flex:1;overflow-y:auto;padding:.5rem .7rem;max-height:220px;display:flex;flex-direction:column;gap:.25rem;}
+.event-msg{font-size:.82rem;line-height:1.35;padding:.15rem 0;border-bottom:1px solid rgba(46,46,74,.3);}
+.event-msg.type-event{color:var(--text-mid);}
+.event-msg.type-round{color:var(--gold);font-style:italic;}
+.event-msg.type-trick{color:var(--text);}
+.event-msg.type-steal{color:var(--target-color);}
+.event-msg.type-death{color:var(--dead-color);}
+.event-msg.type-revival{color:var(--super-trump);}
+.event-msg.type-tensor{color:#ff4081;font-weight:600;}
+.event-msg.type-toggle{color:var(--super-trump);}
+.event-msg.type-queue{color:var(--jester-color);}
+.event-msg.type-target{color:var(--target-color);}
+.event-msg.type-chat{color:var(--chat-color);}
+.event-msg.type-chat .chat-sender{font-weight:700;margin-right:.3rem;}
+.chat-input-row{display:flex;gap:.4rem;padding:.5rem .7rem;border-top:1px solid var(--border);}
+.chat-input{flex:1;background:var(--card-bg);border:1px solid var(--border);color:var(--text);padding:.35rem .6rem;border-radius:6px;font-family:'Crimson Pro',serif;font-size:.85rem;outline:none;}
+.chat-input:focus{border-color:var(--gold-dim);}
+.chat-send-btn{padding:.35rem .6rem;border:1px solid var(--gold-dim);background:rgba(201,168,76,.1);color:var(--gold);border-radius:6px;cursor:pointer;font-size:.85rem;}
+.event-toggle-btn{position:fixed;bottom:1rem;right:1rem;z-index:49;width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);font-size:1.1rem;cursor:pointer;display:none;align-items:center;justify-content:center;transition:all .2s;}
+.event-toggle-btn:hover{border-color:var(--gold);color:var(--gold);}
+.event-badge{position:absolute;top:-4px;right:-4px;background:var(--red-light);color:white;font-size:.6rem;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
 
 @keyframes slideIn{from{transform:translateX(40px);opacity:0;}to{transform:translateX(0);opacity:1;}}
 @keyframes fadeOut{to{opacity:0;transform:translateX(40px);}}
 @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
-@keyframes glow{0%,100%{box-shadow:0 0 16px rgba(201,168,76,.5),0 0 6px rgba(201,168,76,.3);}50%{box-shadow:0 0 24px rgba(201,168,76,.8),0 0 10px rgba(201,168,76,.5);}}
+@keyframes glow{0%,100%{box-shadow:0 0 16px rgba(201,168,76,.5);}50%{box-shadow:0 0 24px rgba(201,168,76,.8);}}
 </style>
 </head>
 <body>
@@ -242,7 +247,7 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 
 <!-- WAITING -->
 <div id="waiting-screen" class="screen">
-  <div class="logo" style="margin-bottom:1rem;"><h1 style="font-size:2rem;">WIZARD</h1></div>
+  <div class="logo" style="margin-bottom:1rem;"><h1 style="font-size:2rem;">WIZARD 330</h1></div>
   <p style="color:var(--text-dim);letter-spacing:.15em;text-transform:uppercase;font-size:.85rem;">Room Code</p>
   <div class="room-code-display" id="room-code-display">—</div>
   <p style="color:var(--text-dim);font-size:.9rem;margin-bottom:1rem;">Share this code with your friends</p>
@@ -251,6 +256,7 @@ input:focus,select:focus{border-color:var(--gold-dim);}
     <h3>Number of Rounds</h3>
     <div class="rounds-chips" id="rounds-chips"></div>
   </div>
+  <div id="rounds-display-nonhost" class="rounds-display" style="display:none;"></div>
   <div style="margin-top:1.5rem;display:flex;flex-direction:column;align-items:center;gap:.75rem;width:100%;max-width:300px;">
     <button class="btn" id="start-btn" onclick="startGame()" style="display:none;">Start Game</button>
     <p style="color:var(--text-dim);font-style:italic;font-size:.9rem;" id="waiting-status">Waiting for host to start...</p>
@@ -269,26 +275,37 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 <!-- GAME -->
 <div id="game-screen" class="screen">
   <div class="game-header">
-    <span class="game-title">WIZARD</span>
+    <span class="game-title">WIZARD 330</span>
     <span id="header-round" style="color:var(--text-mid);font-size:.95rem;">Round —</span>
   </div>
   <div class="game-body">
-    <div class="side-panel" style="display:flex;flex-direction:column;gap:.75rem;">
-      <div>
-        <div style="font-family:'Cinzel Decorative',serif;font-size:.75rem;color:var(--gold-dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.5rem;">Scores</div>
+    <!-- LEFT PANEL -->
+    <div class="side-panel">
+      <div class="panel-section">
+        <div class="panel-title">Scores</div>
         <div id="scores-list"></div>
       </div>
-      <div style="border-top:1px solid var(--border);padding-top:.6rem;display:flex;flex-direction:column;gap:.4rem;">
-        <div id="left-wiz-total" style="font-size:.82rem;color:var(--wizard-color);"></div>
-        <div id="left-toggle" style="font-size:.78rem;"></div>
+      <div class="panel-section">
+        <div class="panel-title">🧙 Wizards Seen</div>
+        <div id="left-wiz-total" style="font-size:.95rem;color:var(--wizard-color);margin-bottom:.4rem;"></div>
+        <table class="wiz-table">
+          <thead><tr><th>*</th><th>O</th><th>B</th><th>C</th></tr></thead>
+          <tbody><tr id="wiz-suit-row"><td>0</td><td>0</td><td>0</td><td>0</td></tr></tbody>
+        </table>
+      </div>
+      <div class="panel-section">
+        <div class="panel-title">Toggle</div>
+        <div id="left-toggle"></div>
       </div>
     </div>
+    <!-- CENTER -->
     <div class="center-area">
       <div class="status-area" id="status-area"></div>
       <div class="bid-panel" id="bid-panel">
         <div class="bid-panel-title">Place Your Bid</div>
         <div class="bid-panel-info" id="bid-panel-info"></div>
         <div class="bid-chips" id="bid-chips"></div>
+        <div class="bid-sum-display" id="bid-sum-display"></div>
         <div class="error-msg" id="bid-error"></div>
       </div>
       <div class="table-container" id="table-container">
@@ -301,18 +318,23 @@ input:focus,select:focus{border-color:var(--gold-dim);}
         <div class="hand-cards" id="hand-cards"></div>
       </div>
     </div>
+    <!-- RIGHT PANEL -->
     <div class="side-panel" style="display:flex;flex-direction:column;gap:.75rem;">
-      <div id="trump-info-panel">
-        <div style="font-family:'Cinzel Decorative',serif;font-size:.75rem;color:var(--gold-dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.5rem;">Trump</div>
-        <div id="right-trump" style="font-size:.9rem;color:var(--text-mid);"></div>
-        <div id="right-super" style="font-size:.85rem;color:var(--super-trump);margin-top:.3rem;"></div>
+      <div class="panel-section">
+        <div class="panel-title">Trump</div>
+        <div id="right-trump" style="font-size:1.05rem;margin-bottom:.3rem;"></div>
+        <div class="super-trump-label" id="right-super-label" style="display:none;">Super Trump:</div>
+        <div class="super-trump-value" id="right-super-value"></div>
       </div>
-      <div>
-        <div style="font-family:'Cinzel Decorative',serif;font-size:.75rem;color:var(--gold-dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.5rem;">Bids / Tricks</div>
+      <div class="panel-section">
+        <div class="panel-title">Bids / Tricks</div>
         <div id="bids-list"></div>
+        <div class="bid-sum-row" id="right-bid-sum"></div>
       </div>
-      <div id="right-over-under" style="padding:.4rem 0;border-top:1px solid var(--border);"></div>
-      <div id="right-wiz-round" style="font-size:.82rem;color:var(--wizard-color);padding:.2rem 0;"></div>
+      <div class="panel-section" id="right-ou-section" style="display:none;">
+        <div id="right-over-under"></div>
+        <div id="right-wiz-round" style="font-size:.9rem;color:var(--wizard-color);margin-top:.3rem;"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -335,7 +357,7 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 <div class="modal-overlay" id="queue-modal">
   <div class="modal">
     <h2>⚔ Dishonorable Steal!</h2>
-    <p style="color:var(--text-mid);margin-bottom:1rem;" id="queue-modal-info">Choose a card from your hand to queue.</p>
+    <p style="color:var(--text-mid);margin-bottom:1rem;">You won the trick with a dishonorable steal. Choose a card from your hand to queue.</p>
     <div class="hand-cards" id="queue-hand-cards"></div>
   </div>
 </div>
@@ -344,7 +366,7 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 <div class="modal-overlay" id="deferred-queue-modal">
   <div class="modal">
     <h2>Deferred Queue</h2>
-    <p style="color:var(--text-mid);margin-bottom:1rem;" id="deferred-queue-info">You had a dishonorable steal last round with few cards left. Choose a card to queue before play begins.</p>
+    <p style="color:var(--text-mid);margin-bottom:1rem;">You had a dishonorable steal with few cards left last round. Choose a card to queue before play begins.</p>
     <div class="hand-cards" id="deferred-queue-hand"></div>
   </div>
 </div>
@@ -358,11 +380,9 @@ input:focus,select:focus{border-color:var(--gold-dim);}
       <tbody id="round-results-body"></tbody>
     </table>
     <button class="btn" id="next-round-btn" onclick="nextRound()" style="display:none;">Next Round →</button>
-    <p style="color:var(--text-dim);font-style:italic;text-align:center;" id="next-round-waiting" style="display:none;">Waiting for dealer to start next round...</p>
+    <p style="color:var(--text-dim);font-style:italic;text-align:center;display:none;" id="next-round-waiting">Waiting for dealer to start next round...</p>
   </div>
 </div>
-
-
 
 <!-- Game End Modal -->
 <div class="modal-overlay" id="game-end-modal">
@@ -386,12 +406,28 @@ input:focus,select:focus{border-color:var(--gold-dim);}
 <!-- Stats Button -->
 <button class="stats-btn" id="stats-btn" onclick="openModal('stats-modal')" style="display:none;" title="Statistics">📊</button>
 
-<div class="notif-area" id="notif-area"></div>
+<!-- Event / Chat Window -->
+<div class="event-window" id="event-window">
+  <div class="event-header">
+    <span>Events &amp; Chat</span>
+    <button onclick="toggleEventWindow()">✕</button>
+  </div>
+  <div class="event-log" id="event-log"></div>
+  <div class="chat-input-row">
+    <input class="chat-input" id="chat-input" type="text" placeholder="Type a message..." maxlength="120" onkeydown="if(event.key==='Enter')sendChat()"/>
+    <button class="chat-send-btn" onclick="sendChat()">Send</button>
+  </div>
+</div>
+<button class="event-toggle-btn" id="event-toggle-btn" onclick="toggleEventWindow()" title="Events &amp; Chat" style="position:relative;">
+  💬
+  <span class="event-badge" id="event-badge" style="display:none;">0</span>
+</button>
 
 <script>
 const socket = io();
 let myIndex = -1, myHand = [], gameState = null, prevRoundCount = 0;
-let cardPlayLocked = false;
+let seenEventCount = 0, totalEventCount = 0;
+let eventWindowOpen = false;
 
 // ── TABS ──────────────────────────────────────────────────────────────────────
 function switchTab(tab) {
@@ -400,7 +436,6 @@ function switchTab(tab) {
   document.getElementById('tab-join').classList.toggle('active',tab==='join');
 }
 
-// ── LOBBY ─────────────────────────────────────────────────────────────────────
 function createRoom(){
   const name=document.getElementById('create-name').value.trim();
   if(!name)return setErr('create-error','Please enter your name');
@@ -415,6 +450,19 @@ function joinRoom(){
 }
 function startGame(){socket.emit('start_game');}
 function confirmSeating(){socket.emit('confirm_seating');}
+function setTrump(suit){socket.emit('set_trump',{suit});closeModal('trump-modal');}
+function placeBid(bid){socket.emit('place_bid',{bid});}
+function playCard(idx){socket.emit('play_card',{cardIndex:idx});}
+function selectQueueCard(idx){socket.emit('select_queue_card',{cardIndex:idx});closeModal('queue-modal');}
+function selectDeferredQueue(idx){socket.emit('select_deferred_queue',{cardIndex:idx});closeModal('deferred-queue-modal');}
+function nextRound(){socket.emit('next_round');closeModal('round-modal');}
+function setNumRounds(n){socket.emit('set_num_rounds',{numRounds:n});}
+function playAgain(){closeModal('game-end-modal');window.location.reload();}
+function sendChat(){
+  const inp=document.getElementById('chat-input');
+  const text=inp.value.trim();
+  if(text){socket.emit('send_chat',{text});inp.value='';}
+}
 
 socket.on('room_created',({code})=>{document.getElementById('room-code-display').textContent=code;});
 socket.on('error',(msg)=>{
@@ -424,42 +472,35 @@ socket.on('error',(msg)=>{
 
 // ── STATE ─────────────────────────────────────────────────────────────────────
 socket.on('game_state',(state)=>{
+  // Toggle notification
+  if(gameState&&state.toggleState!==gameState.toggleState){
+    showNotif(state.toggleState?'🔀 Toggle is now ON':'🔀 Toggle is now OFF',state.toggleState?'revival':'');
+  }
+  // Round score notifications
   if(gameState&&state.roundScores.length>prevRoundCount){
     const last=state.roundScores[state.roundScores.length-1];
     if(last){
       last.forEach(r=>{
-        const p=state.players[r.playerIndex];
-        if(r.deathEvent==='died')showNotif(`${p.name} hit 330 and died!`,'death');
-        if(r.deathEvent==='revived')showNotif(`${p.name} was revived!`,'revival');
+        if(r.deathEvent==='died')showNotif(`💀 ${state.players[r.playerIndex].name} hit 330 and died!`,'death');
+        if(r.deathEvent==='revived')showNotif(`⚡ ${state.players[r.playerIndex].name} revived!`,'revival');
       });
     }
     prevRoundCount=state.roundScores.length;
   }
 
-  // Toggle flip notification
-  if(gameState&&state.toggleState!==gameState.toggleState){
-    showNotif(state.toggleState?'🔀 Toggle is now ON':'🔀 Toggle is now OFF', state.toggleState?'revival':'');
-  }
-
-  // Dishonorable steal notification
-  if(state.lastDishonorableSteal&&(!gameState||!gameState.lastDishonorableSteal||
-    gameState.lastDishonorableSteal.playerIndex!==state.lastDishonorableSteal.playerIndex||
-    gameState.currentTrick.length!==state.currentTrick.length)){
-    showNotif(`⚔ Dishonorable steal by ${state.lastDishonorableSteal.playerName}!`,'steal');
-  }
-
   gameState=state;
   myIndex=state.myIndex;
   myHand=state.myHand||[];
-  cardPlayLocked=false;
 
   if(state.state==='lobby'){showScreen('waiting');renderWaiting(state);}
   else if(state.state==='seating'){showScreen('seating');renderSeating(state);}
   else{
     showScreen('game');
     document.getElementById('stats-btn').style.display='flex';
+    document.getElementById('event-toggle-btn').style.display='flex';
     renderGame(state);
     renderStats(state);
+    renderEventLog(state);
   }
 });
 
@@ -476,16 +517,32 @@ function renderWaiting(state){
   const isHost=myIndex===0,n=state.players.length;
   const maxRounds=Math.floor(120/Math.max(n,1));
   const roundsSel=document.getElementById('rounds-selector');
+  const roundsNonHost=document.getElementById('rounds-display-nonhost');
   if(isHost&&n>=2){
     roundsSel.style.display='block';
+    roundsNonHost.style.display='none';
     const sel=state.numRounds||maxRounds;
     document.getElementById('rounds-chips').innerHTML=Array.from({length:maxRounds},(_,i)=>i+1).map(r=>`<button class="round-chip ${r===sel?'selected':''}" onclick="setNumRounds(${r})">${r}</button>`).join('');
-  }else{roundsSel.style.display='none';}
+  }else{
+    roundsSel.style.display='none';
+    if(!isHost&&state.numRounds){
+      roundsNonHost.style.display='block';
+      roundsNonHost.textContent=`Rounds: ${state.numRounds}`;
+    }else{
+      roundsNonHost.style.display='none';
+    }
+  }
   const startBtn=document.getElementById('start-btn'),waitStatus=document.getElementById('waiting-status');
-  if(isHost&&n>=2){startBtn.style.display='block';startBtn.textContent=`Start Game (${state.numRounds||maxRounds} rounds)`;waitStatus.style.display='none';}
-  else{startBtn.style.display='none';waitStatus.style.display='block';waitStatus.textContent=n<2?'Waiting for more players...':'Waiting for host to start...';}
+  if(isHost&&n>=2){
+    startBtn.style.display='block';
+    startBtn.textContent=`Start Game (${state.numRounds||maxRounds} rounds)`;
+    waitStatus.style.display='none';
+  }else{
+    startBtn.style.display='none';
+    waitStatus.style.display='block';
+    waitStatus.textContent=n<2?'Waiting for more players...':'Waiting for host to start...';
+  }
 }
-function setNumRounds(n){socket.emit('set_num_rounds',{numRounds:n});}
 
 // ── SEATING ───────────────────────────────────────────────────────────────────
 function renderSeating(state){
@@ -495,7 +552,7 @@ function renderSeating(state){
     <div class="seating-row">
       <span class="seating-rank">${i+1}${i===0?' 🃏':''}</span>
       <span class="seating-name">${escHtml(sc.player)}</span>
-      <span class="seating-card">${cardLabel(sc.card)}</span>
+      <span style="font-size:.9rem;">${cardLabel(sc.card)}</span>
       ${i===0?'<span style="color:var(--gold);font-size:.8rem;margin-left:.5rem;">Dealer</span>':''}
     </div>`).join('');
   const btn=document.getElementById('seating-confirm-btn'),st=document.getElementById('seating-status');
@@ -503,7 +560,7 @@ function renderSeating(state){
   else{btn.style.display='none';st.style.display='block';}
 }
 
-// ── GAME RENDER ───────────────────────────────────────────────────────────────
+// ── GAME ─────────────────────────────────────────────────────────────────────
 function renderGame(state){
   renderHeader(state);
   renderSidePanels(state);
@@ -517,46 +574,62 @@ function renderGame(state){
 
 function renderHeader(state){
   document.getElementById('header-round').textContent=`Round ${state.currentRound} / ${state.numRounds}`;
-
-  // Right panel: trump + super trump
+  // Trump
   const rt=document.getElementById('right-trump');
-  const rs=document.getElementById('right-super');
-  if(state.trumpSuit==='dealer_choice'){rt.innerHTML=`<span style="color:var(--wizard-color)">Wizard flipped — dealer chooses</span>`;}
-  else if(state.trumpSuit){rt.innerHTML=`${suitIcon(state.trumpSuit)} ${capitalize(state.trumpSuit)}`;}
-  else if(state.trumpCard){rt.innerHTML=`<span style="color:var(--text-dim)">No trump</span>`;}
+  if(state.trumpSuit==='dealer_choice')rt.innerHTML=`<span style="color:var(--wizard-color)">Wizard flipped — choosing...</span>`;
+  else if(state.trumpSuit)rt.innerHTML=`<span class="${isRedSuit(state.trumpSuit)?'trump-suit-red':'trump-suit-black'}">${suitIcon(state.trumpSuit)} ${capitalize(state.trumpSuit)}</span>`;
+  else if(state.trumpCard)rt.innerHTML=`<span style="color:var(--text-dim)">No trump</span>`;
   else rt.innerHTML='';
-  rs.innerHTML=state.superTrump?`⚡ Super: ${cardLabel(state.superTrump)}`:'';
-
-  // Right panel: over/under
+  // Super trump
+  const slabel=document.getElementById('right-super-label');
+  const svalue=document.getElementById('right-super-value');
+  if(state.superTrump){
+    slabel.style.display='block';
+    svalue.textContent=superTrumpFullName(state.superTrump);
+  }else{
+    slabel.style.display='none';
+    svalue.textContent='';
+  }
+  // Over/under
+  const ouSection=document.getElementById('right-ou-section');
   const ouDiv=document.getElementById('right-over-under');
-  const showOU=['playing','round_end','awaiting_revival'].includes(state.state);
+  const showOU=['playing','round_end','playing_locked','queue_select'].includes(state.state);
   if(showOU&&state.overUnder!==undefined&&state.overUnder!==null){
+    ouSection.style.display='block';
     const ou=state.overUnder;
     if(ou>0)ouDiv.innerHTML=`<span class="over-under-badge over">+${ou} over</span>`;
     else if(ou<0)ouDiv.innerHTML=`<span class="over-under-badge under">${ou} under</span>`;
     else ouDiv.innerHTML=`<span class="over-under-badge exact">Exact!</span>`;
-  }else ouDiv.innerHTML='';
-
-  // Right panel: wizards this round
-  document.getElementById('right-wiz-round').textContent=`🧙 ${state.roundWizardsPlayed||0} wizard${(state.roundWizardsPlayed||0)===1?'':'s'} played this round`;
-
-  // Left panel: total distinct wizards seen + toggle
-  document.getElementById('left-wiz-total').textContent=`🧙 ${state.totalWizards||0} distinct wizard${(state.totalWizards||0)===1?'':'s'} seen`;
+  }else{ouSection.style.display='none';}
+  document.getElementById('right-wiz-round').textContent=`🧙 ${state.roundWizardsPlayed||0} wizard${state.roundWizardsPlayed===1?'':'s'} played this round`;
+  // Left panel
+  document.getElementById('left-wiz-total').textContent=`Confirmed distinct: ${state.totalWizards||0}`;
+  const sw=state.seenWizards||{};
+  const row=document.getElementById('wiz-suit-row');
+  if(row){
+    const suits=['star','grape','bee','seahorse'];
+    row.innerHTML=suits.map(s=>`<td>${sw[s]?(sw[s].length>=2?2:1):0}</td>`).join('');
+  }
   const togEl=document.getElementById('left-toggle');
-  togEl.textContent=`Toggle ${state.toggleState?'ON':'OFF'}`;
-  togEl.className=`toggle-indicator ${state.toggleState?'toggle-on':'toggle-off'}`;
+  togEl.innerHTML='';
+  const span=document.createElement('span');
+  span.textContent=`Toggle ${state.toggleState?'ON':'OFF'}`;
+  span.className=`toggle-indicator ${state.toggleState?'toggle-on':'toggle-off'}`;
+  togEl.appendChild(span);
 }
 
 function renderSidePanels(state){
   const isBidding=state.state==='bidding';
-  const isPlaying=['playing','queue_select'].includes(state.state);
+  const isPlaying=['playing','queue_select','playing_locked'].includes(state.state);
   document.getElementById('scores-list').innerHTML=state.players.map((p,i)=>{
     const isActive=(isBidding||isPlaying)&&i===state.currentPlayerIndex;
     const scoreDisplay=p.dead?`:( ${p.score}`:p.score;
     return `<div class="score-row ${p.dead?'is-dead':''} ${isActive?'active-turn':''}">
-      <span class="p-name">${isActive?'<span class="turn-arrow">▶</span>':''}${escHtml(p.name)}${p.dead?'<span style="color:var(--dead-color);font-size:.65rem;"> ✝</span>':''}${state.target===i?'<span class="target-star">🎯</span>':''}</span>
+      <span class="p-name">${isActive?'<span class="turn-arrow">▶</span>':''}${escHtml(p.name)}${p.dead?' <span style="color:var(--dead-color);font-size:.65rem;">✝</span>':''}${state.target===i?' <span style="color:var(--target-color)">🎯</span>':''}</span>
       <span class="p-score">${scoreDisplay}</span></div>`;
   }).join('');
+
+  const totalBidsSoFar=Object.values(state.bids||{}).reduce((s,b)=>s+b,0);
   document.getElementById('bids-list').innerHTML=state.players.map((p,i)=>{
     const bid=state.bids?state.bids[i]:undefined;
     const tricks=state.tricks?(state.tricks[i]||0):0;
@@ -566,88 +639,74 @@ function renderSidePanels(state){
       <span class="bid-val">${bid!==undefined?bid:'—'}</span>
       <span class="tricks-val">${tricks}</span></div>`;
   }).join('');
+
+  const bidSumEl=document.getElementById('right-bid-sum');
+  const bidsIn=Object.keys(state.bids||{}).length;
+  if(bidsIn>0){
+    bidSumEl.textContent=`Sum of bids: ${totalBidsSoFar} / ${state.currentRound}`;
+  }else bidSumEl.textContent='';
 }
 
-// ── TABLE VIEW ────────────────────────────────────────────────────────────────
+// ── TABLE ─────────────────────────────────────────────────────────────────────
 function renderTable(state){
   const container=document.getElementById('table-container');
   const n=state.players.length;
   container.querySelectorAll('.nameplate').forEach(e=>e.remove());
-
-  const W=container.offsetWidth||680;
-  const H=container.offsetHeight||420;
+  const W=container.offsetWidth||600, H=container.offsetHeight||400;
   const cx=W/2, cy=H/2;
-  const rx = W/2 - 58;
-  const ry = H/2 - 42;
+  const rx=W/2-58, ry=H/2-42;
 
-  // Slot for each player: 0=me(bottom), 1..n-1 clockwise around top arc
-  function getAngle(slotIndex) {
-    if (slotIndex === 0) return Math.PI/2; // bottom
-    // Spread slots 1..n-1 evenly across 300° arc centered on top (-PI/2)
-    // from angle (-PI/2 - 150°) to (-PI/2 + 150°) = (-PI/2 - 5PI/6) to (-PI/2 + 5PI/6)
-    const totalSpan = 5*Math.PI/3; // 300°
-    const startA = -Math.PI/2 - totalSpan/2;
-    const numOthers = n - 1;
-    const t = (slotIndex - 1) / Math.max(numOthers - 1, 1);
-    return numOthers === 1 ? -Math.PI/2 : startA + t * totalSpan;
+  function getAngle(slot){
+    if(slot===0)return Math.PI/2;
+    const numOthers=n-1;
+    if(numOthers===1)return -Math.PI/2;
+    const totalSpan=5*Math.PI/3;
+    const startA=-Math.PI/2-totalSpan/2;
+    const t=(slot-1)/Math.max(numOthers-1,1);
+    return startA+t*totalSpan;
   }
 
   state.players.forEach((p,i)=>{
     const isBidding=state.state==='bidding';
-    const isPlaying=['playing','queue_select'].includes(state.state);
+    const isPlaying=['playing','queue_select','playing_locked'].includes(state.state);
     const isActive=(isBidding||isPlaying)&&i===state.currentPlayerIndex;
-    const myQueue=state.queues?state.queues[i]:[];
+    const myQueue=(state.queues&&state.queues[i])||[];
     const scoreDisplay=p.dead?`:( ${p.score}`:p.score;
     const bid=state.bids?state.bids[i]:undefined;
     const tricks=state.tricks?(state.tricks[i]||0):0;
-
-    const slot = (i - myIndex + n) % n;
-    const angle = getAngle(slot);
-    let x = cx + rx * Math.cos(angle);
-    let y = cy + ry * Math.sin(angle);
-    // Pin my nameplate to bottom edge
-    if (slot === 0) { x = cx; y = H - 28; }
-
+    const slot=(i-myIndex+n)%n;
+    const angle=getAngle(slot);
+    let x=cx+rx*Math.cos(angle), y=cy+ry*Math.sin(angle);
+    if(slot===0){x=cx;y=H-28;}
     const plate=document.createElement('div');
     plate.className=`nameplate${isActive?' active-turn':''}${p.dead?' is-dead':''}`;
-    plate.style.left=x+'px';
-    plate.style.top=y+'px';
-    plate.innerHTML=`
-      <div class="np-name">${escHtml(p.name)}${state.target===i?' <span class="np-target">🎯</span>':''}${p.dead?' ✝':''}</div>
+    plate.style.left=x+'px'; plate.style.top=y+'px';
+    plate.innerHTML=`<div class="np-name">${escHtml(p.name)}${state.target===i?' 🎯':''}${p.dead?' ✝':''}</div>
       <div class="np-score">${scoreDisplay}</div>
       ${bid!==undefined?`<div class="np-bid">${bid} bid / ${tricks} won</div>`:''}
-      ${myQueue&&myQueue.length>0?`<div class="np-queue">Queue: ${myQueue.length}</div>`:''}
-    `;
+      ${myQueue.length>0?`<div class="np-queue">Queue: ${myQueue.length}</div>`:''}`;
     container.appendChild(plate);
   });
 
-  // Trick cards on table
   const trickArea=document.getElementById('table-trick-cards');
-  if(!state.currentTrick||state.currentTrick.length===0){
-    trickArea.innerHTML='';
-  }else{
-    trickArea.innerHTML=state.currentTrick.map(play=>{
-      const card=play.card;
-      return renderCardHTML(card,state.superTrump,false,false,null,false,true);
-    }).join('');
-  }
+  if(!state.currentTrick||state.currentTrick.length===0){trickArea.innerHTML='';}
+  else{trickArea.innerHTML=state.currentTrick.map(play=>renderCardHTML(play.card,null,false,false,null,false)).join('');}
 }
 
 function renderStatus(state){
   const area=document.getElementById('status-area');
   const cp=state.players?state.players[state.currentPlayerIndex]:null;
   let html='';
-  if(state.state==='bidding'&&state.currentPlayerIndex!==myIndex){
+  if(state.state==='bidding'&&state.currentPlayerIndex!==myIndex)
     html=`<span class="status-main">Waiting for <strong>${escHtml(cp?.name)}</strong> to bid</span>`;
-  }else if(state.state==='playing'&&state.currentPlayerIndex!==myIndex){
+  else if(state.state==='playing'&&state.currentPlayerIndex!==myIndex)
     html=`<span class="status-main">Waiting for <strong>${escHtml(cp?.name)}</strong> to play</span>`;
-  }else if(state.state==='queue_select'&&state.dishonorablePending){
+  else if(state.state==='queue_select'&&state.dishonorablePending){
     const stealer=state.players[state.dishonorablePending.playerIndex];
-    if(state.dishonorablePending.playerIndex===myIndex){
-      html=`<span class="status-main" style="color:var(--target-color)">Choose a card to queue (dishonorable steal!)</span>`;
-    }else{
+    if(state.dishonorablePending.playerIndex===myIndex)
+      html=`<span class="status-main" style="color:var(--target-color)">Choose a card to queue!</span>`;
+    else
       html=`<span class="status-main">Waiting for <strong>${escHtml(stealer?.name)}</strong> to queue a card</span>`;
-    }
   }
   area.innerHTML=html;
 }
@@ -665,8 +724,10 @@ function renderBidPanel(state){
     if(forbiddenBid<0||forbiddenBid>round)info.textContent=`Round ${round} — It's already over. Bid whatever you want.`;
     else info.textContent=`Round ${round} — You cannot bid ${forbiddenBid}`;
   }else info.textContent=`Round ${round}`;
-  const chips=document.getElementById('bid-chips');
-  chips.innerHTML=Array.from({length:round+1},(_,b)=>`<button class="bid-chip ${b===forbiddenBid?'forbidden':''}" onclick="placeBid(${b})">${b}</button>`).join('');
+  document.getElementById('bid-chips').innerHTML=Array.from({length:round+1},(_,b)=>`<button class="bid-chip ${b===forbiddenBid?'forbidden':''}" onclick="placeBid(${b})">${b}</button>`).join('');
+  const currentSum=Object.values(state.bids||{}).reduce((s,b)=>s+b,0);
+  const bidsIn=Object.keys(state.bids||{}).length;
+  document.getElementById('bid-sum-display').textContent=bidsIn>0?`Current bid sum: ${currentSum} / ${round}`:'';
   setErr('bid-error','');
 }
 
@@ -675,23 +736,17 @@ function renderHand(state){
   const label=document.getElementById('hand-label');
   const isMyPlayTurn=state.state==='playing'&&state.currentPlayerIndex===myIndex;
   const isQueueSelect=state.state==='queue_select'&&state.dishonorablePending&&state.dishonorablePending.playerIndex===myIndex;
-
   label.textContent=isMyPlayTurn?'▶ Your Turn — Play a Card':isQueueSelect?'Choose a card to queue':'Your Hand';
-
   const myQueue=(state.queues&&state.queues[myIndex])||[];
   const forcedQueueCard=myQueue.length>0&&isMyPlayTurn?myQueue[0]:null;
   const forcedIsPlayable=forcedQueueCard?isValidClientPlay(forcedQueueCard,state.currentTrick||[]):false;
-
   area.innerHTML=myHand.map((card,i)=>{
-    if(isQueueSelect){
-      return renderCardHTML(card,null,false,true,i,true,false,()=>`selectQueueCard(${i})`);
-    }
-    if(!isMyPlayTurn)return renderCardHTML(card,state.superTrump,false,false,null,false,false);
+    if(isQueueSelect)return renderCardHTML(card,null,false,true,i,true,'selectQueueCard');
+    if(!isMyPlayTurn)return renderCardHTML(card,null,false,false,null,false);
     const valid=isValidClientPlay(card,state.currentTrick||[]);
-    // If forced queue card is playable, only that card is clickable
-    const clickable=forcedIsPlayable?(cardsMatch(card,forcedQueueCard)):valid;
+    const clickable=forcedIsPlayable?cardsMatch(card,forcedQueueCard):valid;
     const isForced=forcedIsPlayable&&cardsMatch(card,forcedQueueCard);
-    return renderCardHTML(card,state.superTrump,!clickable,clickable,i,true,false,null,isForced);
+    return renderCardHTML(card,null,!clickable,clickable,i,true,'playCard',isForced);
   }).join('');
 }
 
@@ -703,40 +758,34 @@ function renderQueue(state){
 }
 
 // ── CARD RENDERER ─────────────────────────────────────────────────────────────
-function renderCardHTML(card,superTrump,disabled,clickable,idx,isMyTurn,showSuperBadge,customOnclick,isForced){
-  const isSuper=superTrump&&card.type===superTrump.type&&card.suit===superTrump.suit&&card.value===superTrump.value;
-  const classes=['card',`type-${card.type}`,card.type==='normal'?`suit-${card.suit}`:'',isSuper?'is-super-trump':'',disabled?'disabled':'',(!clickable&&!disabled)?'not-interactive':'',isForced?'queue-highlight':''].filter(Boolean).join(' ');
+function renderCardHTML(card, superTrump, disabled, clickable, idx, isMyTurn, handler, isForced){
+  // superTrump highlight removed per request
+  const classes=['card',`type-${card.type}`,card.type==='normal'?`suit-${card.suit}`:'',
+    disabled?'disabled':'',(!clickable&&!disabled)?'not-interactive':'',
+    isForced?'queue-highlight':''].filter(Boolean).join(' ');
   let onclick='';
-  if(customOnclick)onclick=`onclick="${customOnclick()}"`;
-  else if(clickable&&idx!==null&&isMyTurn)onclick=`onclick="playCard(${idx})"`;
-  const superBadge=(isSuper&&showSuperBadge)?`<span class="super-badge">⚡ST</span>`:'';
+  if(clickable&&idx!==null&&isMyTurn&&handler)onclick=`onclick="${handler}(${idx})"`;
   let inner='';
-  if(card.type==='normal'){inner=`<div class="card-value">${cardValueLabel(card.value)}</div><div class="card-suit-icon">${suitIcon(card.suit)}</div>`;}
-  else if(card.type==='wizard'){inner=`<div class="card-special">Wizard</div><div class="card-variant">${wizardVariant(card.suit)}</div>`;}
-  else{inner=`<div class="card-special">Jester</div><div class="card-variant">${jesterVariant(card.suit)}</div>`;}
-  return `<div class="${classes}" ${onclick}>${superBadge}${inner}</div>`;
+  if(card.type==='normal')inner=`<div class="card-value">${cardValueLabel(card.value)}</div><div class="card-suit-icon">${suitIcon(card.suit)}</div>`;
+  else if(card.type==='wizard')inner=`<div class="card-special">Wizard</div><div class="card-variant">${wizardVariant(card.suit)}</div>`;
+  else inner=`<div class="card-special">Jester</div><div class="card-variant">${jesterVariant(card.suit)}</div>`;
+  return `<div class="${classes}" ${onclick}>${inner}</div>`;
 }
 
 // ── MODALS ────────────────────────────────────────────────────────────────────
 function handleModals(state){
-  // Trump
   if(state.trumpSuit==='dealer_choice'&&myIndex===state.dealerIndex&&state.state==='waiting_trump')openModal('trump-modal');
   else closeModal('trump-modal');
-  // Queue select
   if(state.state==='queue_select'&&state.dishonorablePending&&state.dishonorablePending.playerIndex===myIndex){
-    document.getElementById('queue-hand-cards').innerHTML=myHand.map((c,i)=>renderCardHTML(c,null,false,true,i,true,false,()=>`selectQueueCard(${i})`)).join('');
+    document.getElementById('queue-hand-cards').innerHTML=myHand.map((c,i)=>renderCardHTML(c,null,false,true,i,true,'selectQueueCard')).join('');
     openModal('queue-modal');
   }else closeModal('queue-modal');
-  // Deferred queue
   if(state.state==='deferred_queue'&&state.deferredQueues&&state.deferredQueues.length>0&&state.deferredQueues[0].playerIndex===myIndex){
-    document.getElementById('deferred-queue-hand').innerHTML=myHand.map((c,i)=>renderCardHTML(c,null,false,true,i,true,false,()=>`selectDeferredQueue(${i})`)).join('');
+    document.getElementById('deferred-queue-hand').innerHTML=myHand.map((c,i)=>renderCardHTML(c,null,false,true,i,true,'selectDeferredQueue')).join('');
     openModal('deferred-queue-modal');
   }else closeModal('deferred-queue-modal');
-  // Round end
   if(state.state==='round_end')openRoundEndModal(state);
   else closeModal('round-modal');
-
-  // Game end
   if(state.state==='game_end')openGameEndModal(state);
 }
 
@@ -749,11 +798,9 @@ function openRoundEndModal(state){
   document.getElementById('round-modal-title').textContent=`Round ${state.currentRound} Results`;
   document.getElementById('round-results-body').innerHTML=last.map(r=>{
     const p=state.players[r.playerIndex];
-    const deadLabel=r.dead&&r.deathEvent!=='revived'?' <span style="color:var(--dead-color)">✝</span>':'';
     const scoreDisplay=r.dead?`:( ${r.newScore}`:r.newScore;
-    const targetBadge=state.target===r.playerIndex?` <span style="color:var(--target-color);font-size:.7rem;">🎯</span>`:'';
     return `<tr>
-      <td style="${r.dead?'color:var(--dead-color)':''}">${escHtml(p.name)}${deadLabel}${targetBadge}${r.deathEvent==='died'?'<span class="death-badge">died</span>':''}${r.deathEvent==='revived'?'<span class="revive-badge">revived</span>':''}</td>
+      <td style="${r.dead?'color:var(--dead-color)':''}">${escHtml(p.name)}${r.dead?' ✝':''}${state.target===r.playerIndex?' 🎯':''}${r.deathEvent==='died'?'<span class="death-badge">died</span>':''}${r.deathEvent==='revived'?'<span class="revive-badge">revived</span>':''}</td>
       <td>${r.bid}</td><td>${r.won}</td>
       <td class="${r.delta>=0?'delta-pos':'delta-neg'}">${r.delta>=0?'+':''}${r.delta}</td>
       <td style="${r.dead?'color:var(--dead-color)':''}">${scoreDisplay}</td></tr>`;
@@ -778,28 +825,56 @@ function openGameEndModal(state){
 
 function renderStats(state){
   if(!state.stats)return;
-  const players=state.players;
   document.getElementById('stats-content').innerHTML=`
     <table class="stats-table">
       <thead><tr><th>Player</th><th>Fails</th><th>Wizards</th><th>Jesters</th><th>Super Trumps</th><th>Queues</th><th>Steals</th><th>Targeted</th><th>Target Fails</th></tr></thead>
-      <tbody>${players.map((p,i)=>{
+      <tbody>${state.players.map((p,i)=>{
         const s=state.stats[i]||{};
         return `<tr><td>${escHtml(p.name)}</td><td>${s.fails||0}</td><td>${s.wizards||0}</td><td>${s.jesters||0}</td><td>${s.superTrumps||0}</td><td>${s.queues||0}</td><td>${s.steals||0}</td><td>${s.targeted||0}</td><td>${s.targetFails||0}</td></tr>`;
       }).join('')}</tbody>
     </table>`;
 }
 
-// ── ACTIONS ───────────────────────────────────────────────────────────────────
-function placeBid(bid){socket.emit('place_bid',{bid});}
-function setTrump(suit){socket.emit('set_trump',{suit});closeModal('trump-modal');}
-function playCard(idx){
-  if(cardPlayLocked)return;
-  cardPlayLocked=true;
-  socket.emit('play_card',{cardIndex:idx});
+// ── EVENT / CHAT LOG ──────────────────────────────────────────────────────────
+function renderEventLog(state){
+  const log=state.eventLog||[];
+  totalEventCount=log.length;
+  const logEl=document.getElementById('event-log');
+  logEl.innerHTML=log.map(e=>{
+    if(e.type==='chat')
+      return `<div class="event-msg type-chat"><span class="chat-sender">${escHtml(e.sender||'?')}:</span>${escHtml(e.text)}</div>`;
+    return `<div class="event-msg type-${e.type}">${escHtml(e.text)}</div>`;
+  }).join('');
+  logEl.scrollTop=logEl.scrollHeight;
+  if(!eventWindowOpen){
+    const unseen=Math.max(0,totalEventCount-seenEventCount);
+    const badge=document.getElementById('event-badge');
+    badge.style.display=unseen>0?'flex':'none';
+    badge.textContent=unseen>9?'9+':unseen;
+  }else{
+    seenEventCount=totalEventCount;
+    document.getElementById('event-badge').style.display='none';
+  }
 }
-function selectQueueCard(idx){socket.emit('select_queue_card',{cardIndex:idx});closeModal('queue-modal');}
-function selectDeferredQueue(idx){socket.emit('select_deferred_queue',{cardIndex:idx});closeModal('deferred-queue-modal');}
-function nextRound(){socket.emit('next_round');closeModal('round-modal');}
+
+function toggleEventWindow(){
+  eventWindowOpen=!eventWindowOpen;
+  const win=document.getElementById('event-window');
+  const btn=document.getElementById('event-toggle-btn');
+  win.classList.toggle('open',eventWindowOpen);
+  if(eventWindowOpen){
+    seenEventCount=totalEventCount;
+    document.getElementById('event-badge').style.display='none';
+    const logEl=document.getElementById('event-log');
+    logEl.scrollTop=logEl.scrollHeight;
+    // Move window above the toggle button
+    win.style.bottom='3.5rem';
+    btn.style.display='none';
+  }else{
+    btn.style.display='flex';
+  }
+}
+
 // ── CLIENT VALIDATION ─────────────────────────────────────────────────────────
 function isValidClientPlay(card,trick){
   if(card.type==='wizard'||card.type==='jester')return true;
@@ -816,9 +891,19 @@ function isValidClientPlay(card,trick){
 
 // ── HELPERS ───────────────────────────────────────────────────────────────────
 function suitIcon(s){return{hearts:'♥',diamonds:'♦',clubs:'♣',spades:'♠'}[s]||s;}
+function isRedSuit(s){return s==='hearts'||s==='diamonds';}
 function cardValueLabel(v){return{11:'J',12:'Q',13:'K',14:'A'}[v]||v;}
 function wizardVariant(s){return{star:'*',grape:'O',bee:'B',seahorse:'C'}[s]||s;}
 function jesterVariant(s){return{hex:'X',knight:'N',atlas:'A',dortmund:'D'}[s]||s;}
+function wizardSuitName(s){return{star:'Star',grape:'Grape',bee:'Bee',seahorse:'Seahorse'}[s]||s;}
+function jesterSuitName(s){return{hex:'Hex',knight:'Knight',atlas:'Atlas',dortmund:'Dortmund'}[s]||s;}
+function suitName(s){return s?s.charAt(0).toUpperCase()+s.slice(1):'';}
+function superTrumpFullName(card){
+  if(!card)return'';
+  if(card.type==='wizard')return`Wizard — ${wizardSuitName(card.suit)}`;
+  if(card.type==='jester')return`Jester — ${jesterSuitName(card.suit)}`;
+  return`${cardValueLabel(card.value)} of ${suitName(card.suit)}`;
+}
 function cardLabel(card){
   if(!card)return'?';
   if(card.type==='wizard')return`Wizard ${wizardVariant(card.suit)}`;
@@ -829,17 +914,8 @@ function cardsMatch(a,b){return a&&b&&a.type===b.type&&a.suit===b.suit&&a.value=
 function capitalize(s){return s?s[0].toUpperCase()+s.slice(1):'';}
 function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function setErr(id,msg){const el=document.getElementById(id);if(el)el.textContent=msg;}
-function playAgain(){
-  closeModal('game-end-modal');
-  // Reload page to go back to lobby
-  window.location.reload();
-}
-
 function showNotif(msg,type=''){
-  const el=document.createElement('div');
-  el.className=`notif ${type}`;el.textContent=msg;
-  document.getElementById('notif-area').appendChild(el);
-  setTimeout(()=>el.remove(),3200);
+  // no-op: use event log instead
 }
 </script>
 </body>
