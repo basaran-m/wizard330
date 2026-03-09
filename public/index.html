@@ -736,17 +736,26 @@ function renderHand(state){
   label.textContent=isMyPlayTurn?'▶ Your Turn — Play a Card':isQueueSelect?'Choose a card to queue':'Your Hand';
   const myQueue=(state.queues&&state.queues[myIndex])||[];
   const justQueued=state.justQueued&&state.justQueued[myIndex];
-  const forcedQueueCard=myQueue.length>0&&isMyPlayTurn&&!justQueued?myQueue[0]:null;
-  const forcedIsPlayable=forcedQueueCard?isValidClientPlay(forcedQueueCard,state.currentTrick||[]):false;
-  console.log('[HAND] isMyPlayTurn='+isMyPlayTurn+' justQueued='+justQueued+' forcedQueueCard='+JSON.stringify(forcedQueueCard)+' forcedIsPlayable='+forcedIsPlayable);
+  const isLeading=(state.currentTrick||[]).length===0;
+  const forcedQueueCard=myQueue.length>0&&isMyPlayTurn?myQueue[0]:null;
+  const forcedIsPlayable=forcedQueueCard&&!justQueued?isValidClientPlay(forcedQueueCard,state.currentTrick||[]):false;
+  console.log('[HAND] isMyPlayTurn='+isMyPlayTurn+' justQueued='+justQueued+' isLeading='+isLeading+' forcedQueueCard='+JSON.stringify(forcedQueueCard));
   area.innerHTML=myHand.map((card,i)=>{
     if(isQueueSelect)return renderCardHTML(card,null,false,true,i,true,'selectQueueCard');
     if(!isMyPlayTurn)return renderCardHTML(card,null,false,false,null,false);
     const valid=isValidClientPlay(card,state.currentTrick||[]);
-    const isThisForced=forcedQueueCard&&card.type===forcedQueueCard.type&&card.suit===forcedQueueCard.suit&&card.value===forcedQueueCard.value;
-    // If justQueued: allow any valid card, don't force the queue card
-    const clickable=forcedIsPlayable?isThisForced:valid;
-    return renderCardHTML(card,null,!clickable,clickable,i,true,'playCard',isThisForced&&forcedIsPlayable);
+    const isQueueCard=forcedQueueCard&&card.type===forcedQueueCard.type&&card.suit===forcedQueueCard.suit&&card.value===forcedQueueCard.value;
+    let clickable;
+    if(justQueued&&isLeading){
+      // Just queued and leading: any card except the queue card itself
+      clickable=!isQueueCard&&valid;
+    } else if(forcedIsPlayable){
+      // Normal forced queue: only the queue card
+      clickable=isQueueCard;
+    } else {
+      clickable=valid;
+    }
+    return renderCardHTML(card,null,!clickable,clickable,i,true,'playCard',isQueueCard&&forcedIsPlayable);
   }).join('');
 }
 
