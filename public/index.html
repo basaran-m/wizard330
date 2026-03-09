@@ -188,8 +188,6 @@ input:focus{border-color:var(--gold-dim);}
 .stats-btn:hover{border-color:var(--gold);color:var(--gold);}
 
 /* EVENT / CHAT WINDOW */
-.event-window{position:fixed;bottom:1rem;right:1rem;z-index:50;width:320px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);display:none;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.5);}
-.event-window.open{display:flex;}
 .event-header{display:flex;align-items:center;justify-content:space-between;padding:.5rem .8rem;border-bottom:1px solid var(--border);}
 .event-header span{font-family:'Cinzel Decorative',serif;font-size:.75rem;color:var(--gold-dim);}
 .event-header button{background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:1rem;}
@@ -211,9 +209,6 @@ input:focus{border-color:var(--gold-dim);}
 .chat-input{flex:1;background:var(--card-bg);border:1px solid var(--border);color:var(--text);padding:.35rem .6rem;border-radius:6px;font-family:'Crimson Pro',serif;font-size:.85rem;outline:none;}
 .chat-input:focus{border-color:var(--gold-dim);}
 .chat-send-btn{padding:.35rem .6rem;border:1px solid var(--gold-dim);background:rgba(201,168,76,.1);color:var(--gold);border-radius:6px;cursor:pointer;font-size:.85rem;}
-.event-toggle-btn{position:fixed;bottom:1rem;right:1rem;z-index:49;width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);font-size:1.1rem;cursor:pointer;display:none;align-items:center;justify-content:center;transition:all .2s;}
-.event-toggle-btn:hover{border-color:var(--gold);color:var(--gold);}
-.event-badge{position:absolute;top:-4px;right:-4px;background:var(--red-light);color:white;font-size:.6rem;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
 
 @keyframes slideIn{from{transform:translateX(40px);opacity:0;}to{transform:translateX(0);opacity:1;}}
 @keyframes fadeOut{to{opacity:0;transform:translateX(40px);}}
@@ -313,6 +308,7 @@ input:focus{border-color:var(--gold-dim);}
         <div class="table-trick-cards" id="table-trick-cards"></div>
       </div>
       <div class="queue-area" id="queue-area"></div>
+      <div id="center-wiz-round" style="font-size:.88rem;color:var(--wizard-color);text-align:center;min-height:1.2em;"></div>
       <div class="hand-area">
         <div class="hand-label" id="hand-label">Your Hand</div>
         <div class="hand-cards" id="hand-cards"></div>
@@ -333,7 +329,15 @@ input:focus{border-color:var(--gold-dim);}
       </div>
       <div class="panel-section" id="right-ou-section" style="display:none;">
         <div id="right-over-under"></div>
-        <div id="right-wiz-round" style="font-size:.9rem;color:var(--wizard-color);margin-top:.3rem;"></div>
+      </div>
+      <!-- Integrated Event / Chat -->
+      <div class="panel-section" style="flex:1;display:flex;flex-direction:column;min-height:0;">
+        <div class="panel-title">Events &amp; Chat</div>
+        <div class="event-log" id="event-log" style="flex:1;overflow-y:auto;max-height:240px;display:flex;flex-direction:column;gap:.2rem;margin-bottom:.4rem;"></div>
+        <div class="chat-input-row">
+          <input class="chat-input" id="chat-input" type="text" placeholder="Chat..." maxlength="120" onkeydown="if(event.key==='Enter')sendChat()"/>
+          <button class="chat-send-btn" onclick="sendChat()">&#8594;</button>
+        </div>
       </div>
     </div>
   </div>
@@ -406,28 +410,12 @@ input:focus{border-color:var(--gold-dim);}
 <!-- Stats Button -->
 <button class="stats-btn" id="stats-btn" onclick="openModal('stats-modal')" style="display:none;" title="Statistics">📊</button>
 
-<!-- Event / Chat Window -->
-<div class="event-window" id="event-window">
-  <div class="event-header">
-    <span>Events &amp; Chat</span>
-    <button onclick="toggleEventWindow()">✕</button>
-  </div>
-  <div class="event-log" id="event-log"></div>
-  <div class="chat-input-row">
-    <input class="chat-input" id="chat-input" type="text" placeholder="Type a message..." maxlength="120" onkeydown="if(event.key==='Enter')sendChat()"/>
-    <button class="chat-send-btn" onclick="sendChat()">Send</button>
-  </div>
-</div>
-<button class="event-toggle-btn" id="event-toggle-btn" onclick="toggleEventWindow()" title="Events &amp; Chat" style="position:relative;">
-  💬
-  <span class="event-badge" id="event-badge" style="display:none;">0</span>
-</button>
+
 
 <script>
 const socket = io();
 let myIndex = -1, myHand = [], gameState = null, prevRoundCount = 0;
-let seenEventCount = 0, totalEventCount = 0;
-let eventWindowOpen = false;
+
 
 // ── TABS ──────────────────────────────────────────────────────────────────────
 function switchTab(tab) {
@@ -497,7 +485,6 @@ socket.on('game_state',(state)=>{
   else{
     showScreen('game');
     document.getElementById('stats-btn').style.display='flex';
-    document.getElementById('event-toggle-btn').style.display='flex';
     renderGame(state);
     renderStats(state);
     renderEventLog(state);
@@ -601,7 +588,7 @@ function renderHeader(state){
     else if(ou<0)ouDiv.innerHTML=`<span class="over-under-badge under">${ou} under</span>`;
     else ouDiv.innerHTML=`<span class="over-under-badge exact">Exact!</span>`;
   }else{ouSection.style.display='none';}
-  document.getElementById('right-wiz-round').textContent=`🧙 ${state.roundWizardsPlayed||0} wizard${state.roundWizardsPlayed===1?'':'s'} played this round`;
+  const cwiz=document.getElementById('center-wiz-round');if(cwiz)cwiz.textContent=`🧙 ${state.roundWizardsPlayed||0} wizard${state.roundWizardsPlayed===1?'':'s'} this round`;
   // Left panel
   document.getElementById('left-wiz-total').textContent=`Confirmed distinct: ${state.totalWizards||0}`;
   const sw=state.seenWizards||{};
@@ -827,7 +814,7 @@ function renderStats(state){
   if(!state.stats)return;
   document.getElementById('stats-content').innerHTML=`
     <table class="stats-table">
-      <thead><tr><th>Player</th><th>Fails</th><th>Wizards</th><th>Jesters</th><th>Super Trumps</th><th>Queues</th><th>Steals</th><th>Targeted</th><th>Target Fails</th></tr></thead>
+      <thead><tr><th>Player</th><th>Fails</th><th>Wizards</th><th>Jesters</th><th>Super Trumps</th><th>Queues</th><th>D. Steals</th><th>Targeted</th><th>Target Fails</th></tr></thead>
       <tbody>${state.players.map((p,i)=>{
         const s=state.stats[i]||{};
         return `<tr><td>${escHtml(p.name)}</td><td>${s.fails||0}</td><td>${s.wizards||0}</td><td>${s.jesters||0}</td><td>${s.superTrumps||0}</td><td>${s.queues||0}</td><td>${s.steals||0}</td><td>${s.targeted||0}</td><td>${s.targetFails||0}</td></tr>`;
@@ -838,41 +825,14 @@ function renderStats(state){
 // ── EVENT / CHAT LOG ──────────────────────────────────────────────────────────
 function renderEventLog(state){
   const log=state.eventLog||[];
-  totalEventCount=log.length;
   const logEl=document.getElementById('event-log');
+  if(!logEl)return;
   logEl.innerHTML=log.map(e=>{
     if(e.type==='chat')
-      return `<div class="event-msg type-chat"><span class="chat-sender">${escHtml(e.sender||'?')}:</span>${escHtml(e.text)}</div>`;
+      return `<div class="event-msg type-chat"><span class="chat-sender">${escHtml(e.sender||'?')}: </span>${escHtml(e.text)}</div>`;
     return `<div class="event-msg type-${e.type}">${escHtml(e.text)}</div>`;
   }).join('');
   logEl.scrollTop=logEl.scrollHeight;
-  if(!eventWindowOpen){
-    const unseen=Math.max(0,totalEventCount-seenEventCount);
-    const badge=document.getElementById('event-badge');
-    badge.style.display=unseen>0?'flex':'none';
-    badge.textContent=unseen>9?'9+':unseen;
-  }else{
-    seenEventCount=totalEventCount;
-    document.getElementById('event-badge').style.display='none';
-  }
-}
-
-function toggleEventWindow(){
-  eventWindowOpen=!eventWindowOpen;
-  const win=document.getElementById('event-window');
-  const btn=document.getElementById('event-toggle-btn');
-  win.classList.toggle('open',eventWindowOpen);
-  if(eventWindowOpen){
-    seenEventCount=totalEventCount;
-    document.getElementById('event-badge').style.display='none';
-    const logEl=document.getElementById('event-log');
-    logEl.scrollTop=logEl.scrollHeight;
-    // Move window above the toggle button
-    win.style.bottom='3.5rem';
-    btn.style.display='none';
-  }else{
-    btn.style.display='flex';
-  }
 }
 
 // ── CLIENT VALIDATION ─────────────────────────────────────────────────────────
