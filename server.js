@@ -425,10 +425,13 @@ io.on('connection', (socket) => {
     room.deferredQueues.shift();
     addEvent(room, `${room.players[myIndex].name} queued ${cardDisplayName(card)} (deferred)`, 'queue');
     if (room.deferredQueues.length > 0) {
+      room.currentPlayerIndex = room.deferredQueues[0].playerIndex;
       broadcast(room);
     } else {
-      room.state = 'bidding';
+      // All deferred queues resolved — start play
+      room.state = 'playing';
       room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
+      room.trickLeaderIndex = room.currentPlayerIndex;
       broadcast(room);
     }
   });
