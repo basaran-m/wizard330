@@ -735,16 +735,16 @@ function renderHand(state){
   const isQueueSelect=state.state==='queue_select'&&state.dishonorablePending&&state.dishonorablePending.playerIndex===myIndex;
   label.textContent=isMyPlayTurn?'▶ Your Turn — Play a Card':isQueueSelect?'Choose a card to queue':'Your Hand';
   const myQueue=(state.queues&&state.queues[myIndex])||[];
-  const forcedQueueCard=myQueue.length>0&&isMyPlayTurn?myQueue[0]:null;
+  const justQueued=state.justQueued&&state.justQueued[myIndex];
+  const forcedQueueCard=myQueue.length>0&&isMyPlayTurn&&!justQueued?myQueue[0]:null;
   const forcedIsPlayable=forcedQueueCard?isValidClientPlay(forcedQueueCard,state.currentTrick||[]):false;
-  console.log('[HAND] isMyPlayTurn='+isMyPlayTurn+' forcedQueueCard='+JSON.stringify(forcedQueueCard)+' forcedIsPlayable='+forcedIsPlayable+' myQueue='+JSON.stringify(myQueue));
+  console.log('[HAND] isMyPlayTurn='+isMyPlayTurn+' justQueued='+justQueued+' forcedQueueCard='+JSON.stringify(forcedQueueCard)+' forcedIsPlayable='+forcedIsPlayable);
   area.innerHTML=myHand.map((card,i)=>{
     if(isQueueSelect)return renderCardHTML(card,null,false,true,i,true,'selectQueueCard');
     if(!isMyPlayTurn)return renderCardHTML(card,null,false,false,null,false);
     const valid=isValidClientPlay(card,state.currentTrick||[]);
-    // For forced queue: only the matching queue card is clickable
-    // Use loose match: same type+suit+value
     const isThisForced=forcedQueueCard&&card.type===forcedQueueCard.type&&card.suit===forcedQueueCard.suit&&card.value===forcedQueueCard.value;
+    // If justQueued: allow any valid card, don't force the queue card
     const clickable=forcedIsPlayable?isThisForced:valid;
     return renderCardHTML(card,null,!clickable,clickable,i,true,'playCard',isThisForced&&forcedIsPlayable);
   }).join('');
