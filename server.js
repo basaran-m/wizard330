@@ -419,8 +419,8 @@ io.on('connection', (socket) => {
     const hand = room.hands[myIndex];
     if (cardIndex < 0 || cardIndex >= hand.length) return;
     const card = hand[cardIndex];
+    // Don't remove from hand — card stays until played
     room.queues[myIndex].push(card);
-    room.hands[myIndex] = hand.filter((_, i) => i !== cardIndex);
     room.stats[myIndex].queues++;
     room.deferredQueues.shift();
     addEvent(room, `${room.players[myIndex].name} queued ${cardDisplayName(card)} (deferred)`, 'queue');
@@ -476,7 +476,8 @@ io.on('connection', (socket) => {
     // Remove from hand
     room.hands[myIndex] = hand.filter((_, i) => i !== cardIndex);
 
-    // If it was the queued card, dequeue it
+    // If it was the queued card, remove from queue
+    // (card already removed from hand above)
     if (myQueue.length > 0 && cardsMatch(card, myQueue[0])) {
       room.queues[myIndex] = myQueue.slice(1);
     }
@@ -615,11 +616,12 @@ io.on('connection', (socket) => {
     const hand = room.hands[myIndex];
     if (cardIndex < 0 || cardIndex >= hand.length) return;
     const card = hand[cardIndex];
+    // Don't remove from hand yet — card stays in hand AND is queued
+    // It will be removed from hand when actually played
     room.queues[myIndex].push(card);
-    room.hands[myIndex] = hand.filter((_, i) => i !== cardIndex);
     room.stats[myIndex].queues++;
     room.dishonorablePending = null;
-  room.currentDishonorablePlayer = null;
+    room.currentDishonorablePlayer = null;
     addEvent(room, `${room.players[myIndex].name} queued ${cardDisplayName(card)}`, 'queue');
 
     const winnerIndex = room.lastTrickWinner;
