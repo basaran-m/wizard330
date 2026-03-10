@@ -490,8 +490,8 @@ input:focus{border-color:var(--gold-dim);}
 <div class="modal-overlay" id="s2-adjust-modal">
   <div class="modal" style="max-width:380px;">
     <h2 style="color:var(--gold);">Adjust Your Bid</h2>
-    <p style="color:var(--text-mid);margin-bottom:1rem;">Total bids equal n. You must adjust your bid by ±1.</p>
-    <p>Your current bid: <strong id="s2-adjust-current"></strong></p>
+    <p id="s2-adjust-msg" style="color:var(--text-mid);margin-bottom:1rem;"></p>
+    <p id="s2-adjust-bid-row">Your current bid: <strong id="s2-adjust-current"></strong></p>
     <div style="display:flex;gap:1rem;margin-top:1rem;" id="s2-adjust-btns">
       <button class="btn" onclick="s2AdjustBid(-1)">− Decrease</button>
       <button class="btn" onclick="s2AdjustBid(1)">+ Increase</button>
@@ -1121,6 +1121,13 @@ function handleStage2Modals(state){
   // S2 Dealer adjust
   if(state.state==='s2_dealer_adjust'){
     const isDealer=myIndex===state.s2DealerIndex;
+    const dealerName=state.players[state.s2DealerIndex]?.name||'Dealer';
+    const msgEl=document.getElementById('s2-adjust-msg');
+    const bidRowEl=document.getElementById('s2-adjust-bid-row');
+    if(msgEl) msgEl.textContent=isDealer
+      ?`Total bids equal ${state.s2N}. You must adjust your bid by ±1.`
+      :`Total bids equal ${state.s2N}. Waiting for ${dealerName} to adjust their bid.`;
+    if(bidRowEl) bidRowEl.style.display=isDealer?'block':'none';
     document.getElementById('s2-adjust-current').textContent=state.s2Bids&&state.s2Bids[state.s2DealerIndex]!==undefined?state.s2Bids[state.s2DealerIndex]:'?';
     document.getElementById('s2-adjust-btns').style.display=isDealer?'flex':'none';
     document.getElementById('s2-adjust-waiting').style.display=isDealer?'none':'block';
@@ -1269,16 +1276,18 @@ function renderS2Table(state){
     }
   }
 
-  // Update scores — show Stage 2 scores (from s2RoundScore if available, else 0)
-  const s2scores=state.s2RoundScore||[];
-  document.getElementById('scores-list').innerHTML=state.players.map((p,i)=>{
-    const s2=s2scores.find(s=>s.playerIndex===i);
-    const scoreDisplay=s2?s2.delta:0;
-    const isActive=state.s2CurrentPlayerIndex===i;
-    return `<div class="score-row ${isActive?'active-turn':''}">
-      <span class="p-name">${isActive?'<span class="turn-arrow">▶</span>':''}${escHtml(p.name)}</span>
-      <span class="p-score">${scoreDisplay}</span></div>`;
-  }).join('');
+  // Update scores — show Stage 1 scores marked as Wizard scores
+  const s1scoresArr=state.stage1Scores||[];
+  document.getElementById('scores-list').innerHTML=
+    '<div style="font-size:.72rem;color:var(--text-dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.3rem;">Wizard Scores</div>'+
+    state.players.map((p,i)=>{
+      const s1=s1scoresArr.find(s=>s.playerIndex===i);
+      const scoreDisplay=s1?(s1.dead?`:( ${s1.score}`:s1.score):p.score;
+      const isActive=state.s2CurrentPlayerIndex===i;
+      return `<div class="score-row ${isActive?'active-turn':''}">
+        <span class="p-name">${isActive?'<span class="turn-arrow">▶</span>':''}${escHtml(p.name)}</span>
+        <span class="p-score">${scoreDisplay}</span></div>`;
+    }).join('');
   // Jester/wizard counters
   const cwiz2=document.getElementById('center-wiz-round');if(cwiz2)cwiz2.textContent=`🧙 ${state.roundWizardsPlayed||0} wizard${state.roundWizardsPlayed===1?'':' s'} this round`;
   const cjest2=document.getElementById('center-jest-round');if(cjest2)cjest2.textContent=`🃏 ${state.roundJestersPlayed||0} jester${state.roundJestersPlayed===1?'':' s'} this round`;
