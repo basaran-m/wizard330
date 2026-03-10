@@ -1373,7 +1373,10 @@ function renderS2Table(state){
     const plate=document.createElement('div');
     plate.className=`nameplate${isActive?' active-turn':''}${isBidActive?' active-turn':''}`;
     plate.style.left=x+'px'; plate.style.top=y+'px';
+    const s1entry=state.stage1Scores?state.stage1Scores.find(s=>s.playerIndex===i):null;
+    const s1disp=s1entry?(s1entry.dead?`:( ${s1entry.score}`:s1entry.score):'';
     plate.innerHTML=`<div class="np-name">${escHtml(p.name)}</div>
+      ${s1disp!==''?`<div class="np-score">${s1disp}</div>`:''}
       ${bid!==undefined?`<div class="np-bid">${bid} bid / ${tricks} won</div>`:''}`;
     s2Container.appendChild(plate);
   });
