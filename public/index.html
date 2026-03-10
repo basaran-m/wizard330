@@ -786,7 +786,7 @@ function renderSidePanels(state){
     const isActive=(isBidding||isPlaying)&&i===state.currentPlayerIndex;
     const scoreDisplay=p.dead?`:( ${p.score}`:p.score;
     return `<div class="score-row ${p.dead?'is-dead':''} ${isActive?'active-turn':''}">
-      <span class="p-name">${isActive?'<span class="turn-arrow">▶</span>':''}${escHtml(p.name)}${p.dead?' <span style="color:var(--dead-color);font-size:.65rem;">✝</span>':''}${state.target===i?' <span style="color:var(--target-color)">🎯</span>':''}</span>
+      <span class="p-name">${isActive?'<span class="turn-arrow">▶</span>':''}${escHtml(p.name)}${p.dead?'💀':p.reviveCount?'🌙':''}${state.target===i?' <span style="color:var(--target-color)">🎯</span>':''}</span>
       <span class="p-score">${scoreDisplay}</span></div>`;
   }).join('');
 
@@ -842,7 +842,7 @@ function renderTable(state){
     const plate=document.createElement('div');
     plate.className=`nameplate${isActive?' active-turn':''}${p.dead?' is-dead':''}`;
     plate.style.left=x+'px'; plate.style.top=y+'px';
-    plate.innerHTML=`<div class="np-name">${escHtml(p.name)}${state.target===i?' 🎯':''}${p.dead?' ✝':''}</div>
+    plate.innerHTML=`<div class="np-name">${escHtml(p.name)}${state.target===i?' 🎯':''}${p.dead?' 💀':p.reviveCount?' 🌙':''}</div>
       <div class="np-score">${scoreDisplay}</div>
       ${bid!==undefined?`<div class="np-bid">${bid} bid / ${tricks} won</div>`:''}
       ${myQueue.length>0?`<div class="np-queue">Queue: ${myQueue.length}</div>`:''}`;
@@ -997,7 +997,7 @@ function openGameEndModal(state){
   const medals=['1st','2nd','3rd','4th','5th','6th','7th','8th'];
   document.getElementById('final-podium').innerHTML=ranking.map((p,i)=>{
     const scoreDisplay=p.dead?`:( ${p.score}`:p.score;
-    return `<div class="podium-row ${p.dead?'is-dead':''}"><div class="podium-rank">${medals[i]||i+1}</div><div class="podium-name">${escHtml(p.name)}${p.dead?' ✝':''}</div><div class="podium-score">${scoreDisplay}</div></div>`;
+    return `<div class="podium-row ${p.dead?'is-dead':''}"><div class="podium-rank">${medals[i]||i+1}</div><div class="podium-name">${escHtml(p.name)}${p.dead?' 💀':p.reviveCount?' 🌙':''}</div><div class="podium-score">${scoreDisplay}</div></div>`;
   }).join('');
   openModal('game-end-modal');
 }
@@ -1107,7 +1107,7 @@ function handleStage2Modals(state){
       const tbCell=hasTie1&&p.tiebreakerCard?`<span title="Tiebreaker card">${tbLabel1(p.tiebreakerCard)}</span>`:'';
       return `<div class="podium-row ${p.dead?'is-dead':''}">
         <div class="podium-rank">${medals[i]||i+1}</div>
-        <div class="podium-name">${escHtml(p.name)}${p.dead?' ✝':''}${tbCell}</div>
+        <div class="podium-name">${escHtml(p.name)}${p.dead?' 💀':p.reviveCount?' 🌙':''}${tbCell}</div>
         <div class="podium-score">${sd}</div>
       </div>`;
     }).join('');
