@@ -372,13 +372,41 @@ function endGame(room) {
   }));
 
   // Rank Stage 1
-  const ranked = [...room.players].map((p, i) => ({ ...p, originalIndex: i }));
-  ranked.sort((a, b) => {
+  const ranked1 = [...room.players].map((p, i) => ({ ...p, originalIndex: i }));
+  ranked1.sort((a, b) => {
     if (a.dead && !b.dead) return 1;
     if (!a.dead && b.dead) return -1;
     return b.score - a.score;
   });
-  room.finalRanking = ranked;
+
+  // Card-draw tiebreaker for tied scores within Stage 1
+  const { drawSeatingCards: dsc1, cardRank: cRank1, SUITS: SUITS1, WIZARD_SUITS: WS1, JESTER_SUITS: JS1 } = require('./gameLogic');
+  const suitRank1 = (c) => {
+    if (c.type === 'normal') return SUITS1.indexOf(c.suit);
+    if (c.type === 'wizard') return WS1.indexOf(c.suit);
+    if (c.type === 'jester') return JS1.indexOf(c.suit);
+    return 99;
+  };
+  let pos1 = 0;
+  while (pos1 < ranked1.length) {
+    let end1 = pos1 + 1;
+    while (end1 < ranked1.length &&
+      ranked1[end1].dead === ranked1[pos1].dead &&
+      ranked1[end1].score === ranked1[pos1].score) end1++;
+    if (end1 - pos1 > 1) {
+      const group1 = ranked1.slice(pos1, end1);
+      const drawn1 = dsc1(group1.length);
+      const withCards1 = group1.map((p, i) => ({ ...p, tiebreakerCard: drawn1[i] }));
+      withCards1.sort((a, b) => {
+        const rd = cRank1(b.tiebreakerCard) - cRank1(a.tiebreakerCard);
+        return rd !== 0 ? rd : suitRank1(a.tiebreakerCard) - suitRank1(b.tiebreakerCard);
+      });
+      withCards1.forEach((p, i) => { ranked1[pos1 + i] = p; });
+    }
+    pos1 = end1;
+  }
+
+  room.finalRanking = ranked1;
   room.state = 'stage1_end';
   broadcast(room);
 }
@@ -552,7 +580,40 @@ function endS2Round(room) {
     };
   });
 
-  const ranked = rankFinalScores(finalData);
+  let ranked = rankFinalScores(finalData);
+
+  // Check for ties in final product — do card draw tiebreaker
+  const { drawSeatingCards, cardRank: cRank, SUITS, WIZARD_SUITS, JESTER_SUITS } = require('./gameLogic');
+  const suitRankFn = (c) => {
+    if (c.type === 'normal') return SUITS.indexOf(c.suit);
+    if (c.type === 'wizard') return WIZARD_SUITS.indexOf(c.suit);
+    if (c.type === 'jester') return JESTER_SUITS.indexOf(c.suit);
+    return 99;
+  };
+  // Group players by rank position; break ties within each group
+  let pos = 0;
+  const finalTiebreakerCards = {}; // playerIndex -> card drawn
+  while (pos < ranked.length) {
+    let end = pos + 1;
+    while (end < ranked.length && ranked[end].catRank === ranked[pos].catRank && ranked[end].product === ranked[pos].product) end++;
+    if (end - pos > 1) {
+      // Tied group — draw cards
+      const group = ranked.slice(pos, end);
+      const drawnCards = drawSeatingCards(group.length);
+      const withCards = group.map((p, i) => ({ ...p, tiebreakerCard: drawnCards[i] }));
+      withCards.sort((a, b) => {
+        const rd = cRank(b.tiebreakerCard) - cRank(a.tiebreakerCard);
+        return rd !== 0 ? rd : suitRankFn(a.tiebreakerCard) - suitRankFn(b.tiebreakerCard);
+      });
+      withCards.forEach((p, i) => {
+        finalTiebreakerCards[p.playerIndex] = p.tiebreakerCard;
+        ranked[pos + i] = p;
+      });
+    }
+    pos = end;
+  }
+  // Attach tiebreaker cards to ranked entries
+  ranked = ranked.map(r => ({ ...r, tiebreakerCard: finalTiebreakerCards[r.playerIndex] || null }));
 
   // Determine titles
   const winner1Idx = ranked.findIndex(r => r.catRank === ranked[0].catRank && r.product === ranked[0].product);
