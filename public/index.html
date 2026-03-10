@@ -661,7 +661,7 @@ function renderWaiting(state){
   if(state.code)document.getElementById('room-code-display').textContent=state.code;
   const list=document.getElementById('waiting-player-list');
   list.innerHTML=state.players.map((p,i)=>`<div class="player-item"><div class="player-dot"></div><span>${escHtml(p.name)}${i===0?' <span style="color:var(--gold-dim);font-size:.8rem;">(host)</span>':''}</span></div>`).join('');
-  const isHost=myIndex===0,n=state.players.length;
+  const isHost=state.isHost,n=state.players.length;
   const maxRounds=Math.floor(120/Math.max(n,1));
   const roundsSel=document.getElementById('rounds-selector');
   const roundsNonHost=document.getElementById('rounds-display-nonhost');
@@ -703,7 +703,7 @@ function renderSeating(state){
       ${i===0?'<span style="color:var(--gold);font-size:.8rem;margin-left:.5rem;">Dealer</span>':''}
     </div>`).join('');
   const btn=document.getElementById('seating-confirm-btn'),st=document.getElementById('seating-status');
-  if(myIndex===0){btn.style.display='block';st.style.display='none';}
+  if(state.isHost){btn.style.display='block';st.style.display='none';}
   else{btn.style.display='none';st.style.display='block';}
 }
 
@@ -1111,7 +1111,7 @@ function handleStage2Modals(state){
         <div class="podium-score">${sd}</div>
       </div>`;
     }).join('');
-    const isHost=myIndex===0;
+    const isHost=state.isHost;
     document.getElementById('s1-host-btns').style.display=isHost?'flex':'none';
     document.getElementById('s1-waiting-msg').style.display=isHost?'none':'block';
     openModal('stage1-end-modal');
@@ -1150,7 +1150,7 @@ function handleStage2Modals(state){
       </div>`;
     }).join('');
     document.getElementById('s2-tiebreaker-cards').innerHTML=cardRows;
-    const isHost=myIndex===0;
+    const isHost=state.isHost;
     document.getElementById('s2-tiebreaker-continue').style.display=isHost&&cards.length>0?'block':'none';
     document.getElementById('s2-tiebreaker-waiting').style.display=!isHost?'block':'none';
     openModal('s2-tiebreaker-modal');
