@@ -1168,7 +1168,7 @@ function openFinalEndModal(state){
       <th>Wizard Score</th><th>Дразів Score</th><th>Product</th><th>Title</th>
     </tr></thead>
     <tbody>${ranked.map((r,i)=>{
-      const catLabel={'positive':'','negative':'−','zero':'0','double_negative':'−−'}[r.cat]||'';
+      const catLabel={'positive':'','negative':'−','zero':'0','double_negative':'='}[r.cat]||'';
       return `<tr>
         <td>${medals[i]||i+1}</td>
         <td>${escHtml(r.name)}</td>
