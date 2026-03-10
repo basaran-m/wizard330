@@ -1343,8 +1343,40 @@ function renderS2Status(state){
 }
 
 function renderS2Table(state){
-  // Clear Stage 1 nameplates from the table oval
-  document.querySelectorAll('.nameplate').forEach(e=>e.remove());
+  // Draw nameplates on the table oval for Stage 2
+  const s2Container=document.getElementById('table-container');
+  s2Container.querySelectorAll('.nameplate').forEach(e=>e.remove());
+  const s2n=state.players.length;
+  const s2W=s2Container.offsetWidth||600, s2H=s2Container.offsetHeight||400;
+  const s2cx=s2W/2, s2cy=s2H/2;
+  const s2rx=s2W/2-58, s2ry=s2H/2-42;
+  function s2GetAngle(slot){
+    if(slot===0)return Math.PI/2;
+    const numOthers=s2n-1;
+    if(numOthers===1)return -Math.PI/2;
+    const totalSpan=5*Math.PI/3;
+    const startA=-Math.PI/2-totalSpan/2;
+    const t=(slot-1)/Math.max(numOthers-1,1);
+    return startA+t*totalSpan;
+  }
+  const s2Playing=state.state==='s2_playing'||state.state==='s2_playing_locked';
+  const s2Bidding=state.state==='s2_bidding'||state.state==='s2_dealer_adjust';
+  state.players.forEach((p,i)=>{
+    const isActive=s2Playing&&state.s2CurrentPlayerIndex===i;
+    const isBidActive=s2Bidding&&state.s2CurrentPlayerIndex===i;
+    const bid=state.s2Bids&&state.s2Bids[i]!==undefined?state.s2Bids[i]:undefined;
+    const tricks=state.s2Tricks?state.s2Tricks[i]||0:0;
+    const slot=(i-myIndex+s2n)%s2n;
+    const angle=s2GetAngle(slot);
+    let x=s2cx+s2rx*Math.cos(angle), y=s2cy+s2ry*Math.sin(angle);
+    if(slot===0){x=s2cx;y=s2H-28;}
+    const plate=document.createElement('div');
+    plate.className=`nameplate${isActive?' active-turn':''}${isBidActive?' active-turn':''}`;
+    plate.style.left=x+'px'; plate.style.top=y+'px';
+    plate.innerHTML=`<div class="np-name">${escHtml(p.name)}</div>
+      ${bid!==undefined?`<div class="np-bid">${bid} bid / ${tricks} won</div>`:''}`;
+    s2Container.appendChild(plate);
+  });
   // Update right panel trump info
   const trumpEl=document.getElementById('right-trump');
   if(trumpEl){
