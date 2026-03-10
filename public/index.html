@@ -1188,9 +1188,19 @@ function handleStage2Modals(state){
       ?`Total bids equal ${state.s2N}. You must adjust your bid by ±1.`
       :`Total bids equal ${state.s2N}. Waiting for ${dealerName} to adjust their bid.`;
     if(bidRowEl) bidRowEl.style.display=isDealer?'block':'none';
-    document.getElementById('s2-adjust-current').textContent=state.s2Bids&&state.s2Bids[state.s2DealerIndex]!==undefined?state.s2Bids[state.s2DealerIndex]:'?';
-    document.getElementById('s2-adjust-btns').style.display=isDealer?'flex':'none';
-    document.getElementById('s2-adjust-waiting').style.display=isDealer?'none':'block';
+    const curBid2=state.s2Bids&&state.s2Bids[state.s2DealerIndex]!==undefined?state.s2Bids[state.s2DealerIndex]:0;
+    document.getElementById('s2-adjust-current').textContent=curBid2;
+    if(isDealer){
+      const btnsEl=document.getElementById('s2-adjust-btns');
+      const showDec=curBid2>0, showInc=curBid2<state.s2N;
+      btnsEl.innerHTML=
+        (showDec?`<button class="btn" onclick="s2AdjustBid(-1)">− Decrease</button>`:'')+
+        (showInc?`<button class="btn" onclick="s2AdjustBid(1)">+ Increase</button>`:'');
+      btnsEl.style.cssText='display:flex;gap:1rem;margin-top:1rem;justify-content:center;';
+    } else {
+      document.getElementById('s2-adjust-btns').style.display='none';
+    }
+    document.getElementById('s2-adjust-waiting').style.display='none';
     openModal('s2-adjust-modal');
     return;
   }
@@ -1333,6 +1343,8 @@ function renderS2Status(state){
 }
 
 function renderS2Table(state){
+  // Clear Stage 1 nameplates from the table oval
+  document.querySelectorAll('.nameplate').forEach(e=>e.remove());
   // Update right panel trump info
   const trumpEl=document.getElementById('right-trump');
   if(trumpEl){
@@ -1369,7 +1381,8 @@ function renderS2Table(state){
     state.players.map((p,i)=>{
       const s1=s1scoresArr.find(s=>s.playerIndex===i);
       const scoreDisplay=s1?(s1.dead?`:( ${s1.score}`:s1.score):p.score;
-      const isActive=state.s2CurrentPlayerIndex===i;
+      const s2Playing=state.state==='s2_playing'||state.state==='s2_playing_locked';
+      const isActive=s2Playing&&state.s2CurrentPlayerIndex===i;
       return `<div class="score-row ${isActive?'active-turn':''}">
         <span class="p-name">${isActive?'<span class="turn-arrow">▶</span>':''}${escHtml(p.name)}</span>
         <span class="p-score">${scoreDisplay}</span></div>`;
@@ -1398,10 +1411,11 @@ function renderS2Table(state){
 function renderS2BidsPanel(state){
   const el=document.getElementById('bids-list');
   if(!el)return;
+  const s2PlayingState=state.state==='s2_playing'||state.state==='s2_playing_locked';
   el.innerHTML=state.players.map((p,i)=>{
     const bid=state.s2Bids&&state.s2Bids[i]!==undefined?state.s2Bids[i]:'—';
     const tricks=state.s2Tricks&&state.s2Tricks[i]!==undefined?state.s2Tricks[i]:'0';
-    const isActive=state.s2CurrentPlayerIndex===i;
+    const isActive=s2PlayingState&&state.s2CurrentPlayerIndex===i;
     return `<div class="bid-row ${isActive?'active-turn':''}">
       <span class="p-name">${isActive?'▶ ':''}${escHtml(p.name)}</span>
       <span class="bid-val">${bid}</span>
