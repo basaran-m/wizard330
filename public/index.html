@@ -280,7 +280,7 @@ input:focus{border-color:var(--gold-dim);}
         <div class="panel-title">Scores</div>
         <div id="scores-list"></div>
       </div>
-      <div class="panel-section">
+      <div class="panel-section" id="left-wiz-section">
         <div class="panel-title">🧙 Wizards Seen</div>
         <div id="left-wiz-total" style="font-size:.95rem;color:var(--wizard-color);margin-bottom:.4rem;"></div>
         <table class="wiz-table">
@@ -288,7 +288,15 @@ input:focus{border-color:var(--gold-dim);}
           <tbody><tr id="wiz-suit-row"><td>0</td><td>0</td><td>0</td><td>0</td></tr></tbody>
         </table>
       </div>
-      <div class="panel-section">
+      <div class="panel-section" id="left-jest-section">
+        <div class="panel-title">🃏 Jesters Seen</div>
+        <div id="left-jest-total" style="font-size:.95rem;color:var(--jester-color);margin-bottom:.4rem;"></div>
+        <table class="wiz-table">
+          <thead><tr><th>X</th><th>N</th><th>A</th><th>D</th></tr></thead>
+          <tbody><tr id="jest-suit-row"><td>0</td><td>0</td><td>0</td><td>0</td></tr></tbody>
+        </table>
+      </div>
+      <div class="panel-section" id="left-toggle-section">
         <div class="panel-title">Toggle</div>
         <div id="left-toggle"></div>
       </div>
@@ -329,7 +337,10 @@ input:focus{border-color:var(--gold-dim);}
         <div class="table-trick-cards" id="table-trick-cards"></div>
       </div>
       <div class="queue-area" id="queue-area"></div>
-      <div id="center-wiz-round" style="font-size:.88rem;color:var(--wizard-color);text-align:center;min-height:1.2em;"></div>
+      <div style="display:flex;gap:1rem;justify-content:center;align-items:center;">
+        <div id="center-wiz-round" style="font-size:.88rem;color:var(--wizard-color);text-align:center;min-height:1.2em;"></div>
+        <div id="center-jest-round" style="font-size:.88rem;color:var(--jester-color);text-align:center;min-height:1.2em;"></div>
+      </div>
       <div class="hand-area">
         <div class="hand-label" id="hand-label">Your Hand</div>
         <div class="hand-cards" id="hand-cards"></div>
@@ -342,6 +353,7 @@ input:focus{border-color:var(--gold-dim);}
         <div id="right-trump" style="font-size:1.05rem;margin-bottom:.3rem;"></div>
         <div class="super-trump-label" id="right-super-label" style="display:none;">Super Trump:</div>
         <div class="super-trump-value" id="right-super-value"></div>
+        <div id="right-flipped-card" style="margin-top:.5rem;"></div>
       </div>
       <div class="panel-section">
         <div class="panel-title">Bids / Tricks</div>
@@ -716,7 +728,8 @@ function renderHeader(state){
     else ouDiv.innerHTML=`<span class="over-under-badge exact">Exact!</span>`;
   }else{ouSection.style.display='none';}
   const cwiz=document.getElementById('center-wiz-round');if(cwiz)cwiz.textContent=`🧙 ${state.roundWizardsPlayed||0} wizard${state.roundWizardsPlayed===1?'':'s'} this round`;
-  // Left panel
+  const cjest=document.getElementById('center-jest-round');if(cjest)cjest.textContent=`🃏 ${state.roundJestersPlayed||0} jester${state.roundJestersPlayed===1?'':'s'} this round`;
+  // Left panel — wizards
   document.getElementById('left-wiz-total').textContent=`Confirmed distinct: ${state.totalWizards||0}`;
   const sw=state.seenWizards||{};
   const row=document.getElementById('wiz-suit-row');
@@ -724,12 +737,25 @@ function renderHeader(state){
     const suits=['star','grape','bee','seahorse'];
     row.innerHTML=suits.map(s=>`<td>${sw[s]?sw[s].confirmedDistinct:0}</td>`).join('');
   }
+  // Left panel — jesters
+  document.getElementById('left-jest-total').textContent=`Confirmed distinct: ${state.totalJesters||0}`;
+  const sj=state.seenJesters||{};
+  const jrow=document.getElementById('jest-suit-row');
+  if(jrow){
+    const jsuits=['hex','knight','atlas','dortmund'];
+    jrow.innerHTML=jsuits.map(s=>`<td>${sj[s]?sj[s].confirmedDistinct:0}</td>`).join('');
+  }
+  // Toggle (Stage 1 only)
+  const togSection=document.getElementById('left-toggle-section');
+  if(togSection) togSection.style.display=state.stage===2?'none':'block';
   const togEl=document.getElementById('left-toggle');
   togEl.innerHTML='';
   const span=document.createElement('span');
   span.textContent=`Toggle ${state.toggleState?'ON':'OFF'}`;
   span.className=`toggle-indicator ${state.toggleState?'toggle-on':'toggle-off'}`;
   togEl.appendChild(span);
+  // Flipped card in right panel
+  renderFlippedCard(state);
 }
 
 function renderSidePanels(state){
@@ -1177,6 +1203,16 @@ function isValidClientPlay2(card,trick,hand){
 
 
 
+
+function renderFlippedCard(state){
+  const el=document.getElementById('right-flipped-card');
+  if(!el)return;
+  const card=state.stage===2?state.s2TrumpCard:state.trumpCard;
+  if(!card){el.innerHTML='';return;}
+  el.innerHTML='<div style="font-size:.75rem;color:var(--text-dim);margin-bottom:.3rem;">Flipped Card:</div>'+
+    renderCardHTML(card,null,false,false,null,false);
+}
+
 function renderS2Status(state){
   const area=document.getElementById('status-area');
   if(!area)return;
@@ -1233,15 +1269,32 @@ function renderS2Table(state){
     }
   }
 
-  // Update scores in left panel
+  // Update scores — show Stage 2 scores (from s2RoundScore if available, else 0)
+  const s2scores=state.s2RoundScore||[];
   document.getElementById('scores-list').innerHTML=state.players.map((p,i)=>{
-    const s1=state.stage1Scores?state.stage1Scores.find(s=>s.playerIndex===i):null;
-    const s1Score=s1?s1.score:p.score;
+    const s2=s2scores.find(s=>s.playerIndex===i);
+    const scoreDisplay=s2?s2.delta:0;
     const isActive=state.s2CurrentPlayerIndex===i;
     return `<div class="score-row ${isActive?'active-turn':''}">
       <span class="p-name">${isActive?'<span class="turn-arrow">▶</span>':''}${escHtml(p.name)}</span>
-      <span class="p-score">${s1Score}</span></div>`;
+      <span class="p-score">${scoreDisplay}</span></div>`;
   }).join('');
+  // Jester/wizard counters
+  const cwiz2=document.getElementById('center-wiz-round');if(cwiz2)cwiz2.textContent=`🧙 ${state.roundWizardsPlayed||0} wizard${state.roundWizardsPlayed===1?'':' s'} this round`;
+  const cjest2=document.getElementById('center-jest-round');if(cjest2)cjest2.textContent=`🃏 ${state.roundJestersPlayed||0} jester${state.roundJestersPlayed===1?'':' s'} this round`;
+  document.getElementById('left-wiz-total').textContent=`Confirmed distinct: ${state.totalWizards||0}`;
+  const sw2=state.seenWizards||{};
+  const row2=document.getElementById('wiz-suit-row');
+  if(row2){['star','grape','bee','seahorse'].forEach((s,i)=>{row2.cells[i].textContent=sw2[s]?sw2[s].confirmedDistinct:0;});}
+  document.getElementById('left-jest-total').textContent=`Confirmed distinct: ${state.totalJesters||0}`;
+  const sj2=state.seenJesters||{};
+  const jrow2=document.getElementById('jest-suit-row');
+  if(jrow2){['hex','knight','atlas','dortmund'].forEach((s,i)=>{jrow2.cells[i].textContent=sj2[s]?sj2[s].confirmedDistinct:0;});}
+  // Hide toggle in stage 2
+  const togSection2=document.getElementById('left-toggle-section');
+  if(togSection2)togSection2.style.display='none';
+  // Flipped card
+  renderFlippedCard(state);
 
   // Render bids panel for stage 2
   renderS2BidsPanel(state);
