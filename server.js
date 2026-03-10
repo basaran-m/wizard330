@@ -52,8 +52,11 @@ function createRoom(code) {
     lastTargetFailed: null,
     seatingCards: [],
     totalWizards: 0,
-    seenWizards: {},        // { 'suit': roundsSeenIn[] } to detect duplicates
+    seenWizards: {},
     roundWizardsPlayed: 0,
+    totalJesters: 0,
+    seenJesters: {},
+    roundJestersPlayed: 0,
     dishonorablePending: null,
     justQueued: {},  // { playerIndex: true } — suppress forced queue for one turn
     deferredQueues: [],
@@ -126,6 +129,9 @@ function roomSummary(room) {
     totalWizards: room.totalWizards,
     seenWizards: room.seenWizards,
     roundWizardsPlayed: room.roundWizardsPlayed,
+    totalJesters: room.totalJesters,
+    seenJesters: room.seenJesters,
+    roundJestersPlayed: room.roundJestersPlayed,
     dishonorablePending: room.dishonorablePending,
     justQueued: room.justQueued,
     deferredQueues: room.deferredQueues,
@@ -219,6 +225,7 @@ function startRound(room) {
   room.bids = {};
   room.tricks = {};
   room.roundWizardsPlayed = 0;
+  room.roundJestersPlayed = 0;
   room.lastDishonorableSteal = null;
   room.lastDishonorableNeedsQueue = false;
   room.lastTensoring = null;
@@ -426,6 +433,12 @@ function startStage2(room) {
   room.s2CurrentTrick = [];
   room.s2CurrentTrickPlayed = new Set();
   room.s2RoundScore = null;
+  room.totalJesters = 0;
+  room.seenJesters = {};
+  room.roundJestersPlayed = 0;
+  room.totalWizards = 0;
+  room.seenWizards = {};
+  room.roundWizardsPlayed = 0;
 
   for (let i = 0; i < room.players.length; i++) room.s2Tricks[i] = 0;
 
@@ -761,7 +774,22 @@ io.on('connection', (socket) => {
       }
       wiz.rounds.push(room.currentRound);
     }
-    if (card.type === 'jester') room.stats[myIndex].jesters++;
+    if (card.type === 'jester') {
+      room.stats[myIndex].jesters++;
+      room.roundJestersPlayed++;
+      const jestKey = card.suit;
+      if (!room.seenJesters[jestKey]) room.seenJesters[jestKey] = { rounds: [], confirmedDistinct: 0 };
+      const jest = room.seenJesters[jestKey];
+      const timesThisRound = jest.rounds.filter(r => r === room.currentRound).length;
+      if (jest.confirmedDistinct === 0) {
+        jest.confirmedDistinct = 1;
+        room.totalJesters++;
+      } else if (jest.confirmedDistinct === 1 && timesThisRound >= 1) {
+        jest.confirmedDistinct = 2;
+        room.totalJesters++;
+      }
+      jest.rounds.push(room.currentRound);
+    }
     if (room.superTrump && cardsMatch(card, room.superTrump)) room.stats[myIndex].superTrumps++;
 
     // Check dishonorable steal BEFORE adding to trick
@@ -1032,6 +1060,29 @@ io.on('connection', (socket) => {
     room.state = 's2_playing_locked';
     room.s2CurrentTrickPlayed.add(myIndex);
     room.s2Hands[myIndex] = hand.filter((_, i) => i !== cardIndex);
+    // Track wizard/jester stats for stage 2
+    if (card.type === 'wizard') {
+      room.stats[myIndex].wizards++;
+      room.roundWizardsPlayed++;
+      const wizKey = card.suit;
+      if (!room.seenWizards[wizKey]) room.seenWizards[wizKey] = { rounds: [], confirmedDistinct: 0 };
+      const wiz = room.seenWizards[wizKey];
+      const timesThisRound = wiz.rounds.filter(r => r === room.s2N).length;
+      if (wiz.confirmedDistinct === 0) { wiz.confirmedDistinct = 1; room.totalWizards++; }
+      else if (wiz.confirmedDistinct === 1 && timesThisRound >= 1) { wiz.confirmedDistinct = 2; room.totalWizards++; }
+      wiz.rounds.push(room.s2N);
+    }
+    if (card.type === 'jester') {
+      room.stats[myIndex].jesters++;
+      room.roundJestersPlayed++;
+      const jestKey = card.suit;
+      if (!room.seenJesters[jestKey]) room.seenJesters[jestKey] = { rounds: [], confirmedDistinct: 0 };
+      const jest = room.seenJesters[jestKey];
+      const timesThisRound = jest.rounds.filter(r => r === room.s2N).length;
+      if (jest.confirmedDistinct === 0) { jest.confirmedDistinct = 1; room.totalJesters++; }
+      else if (jest.confirmedDistinct === 1 && timesThisRound >= 1) { jest.confirmedDistinct = 2; room.totalJesters++; }
+      jest.rounds.push(room.s2N);
+    }
     room.s2CurrentTrick.push({ playerIndex: myIndex, card });
     const n = room.players.length;
     if (room.s2CurrentTrick.length === n) {
