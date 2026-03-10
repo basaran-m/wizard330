@@ -4,7 +4,16 @@
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Wizard 330</title>
-<script src="/socket.io/socket.io.js"></script>
+<script src="/socket.io/socket.io.js">
+function minimizeEndModal(modalId, minId){
+  document.getElementById(modalId).classList.remove('open');
+  document.getElementById(minId).style.display='block';
+}
+function restoreEndModal(modalId, minId){
+  document.getElementById(modalId).classList.add('open');
+  document.getElementById(minId).style.display='none';
+}
+</script>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&display=swap" rel="stylesheet"/>
 <style>
 :root{
@@ -98,6 +107,7 @@ input:focus{border-color:var(--gold-dim);}
 .wiz-table{border-collapse:collapse;width:100%;margin-top:.4rem;font-size:.95rem;}
 .wiz-table th,.wiz-table td{padding:.3rem .5rem;text-align:center;border:1px solid var(--border);}
 .wiz-table th{color:var(--wizard-color);background:rgba(155,89,182,.08);}
+.jest-table th{color:var(--jester-color);background:rgba(230,126,22,.08);}
 .wiz-table td{color:var(--text-mid);}
 .bid-sum-row{font-size:.9rem;color:var(--text-dim);padding:.3rem 0;text-align:right;}
 
@@ -292,20 +302,12 @@ input:focus{border-color:var(--gold-dim);}
       <div class="panel-section" id="left-jest-section">
         <div class="panel-title" style="color:var(--jester-color);">🃏 Jesters Seen</div>
         <div id="left-jest-total" style="font-size:.95rem;color:var(--jester-color);margin-bottom:.4rem;"></div>
-        <table class="wiz-table">
-          <thead><tr style="color:var(--jester-color);"><th>X</th><th>N</th><th>A</th><th>D</th></tr></thead>
+        <table class="wiz-table jest-table">
+          <thead><tr><th>X</th><th>N</th><th>A</th><th>D</th></tr></thead>
           <tbody><tr id="jest-suit-row"><td>0</td><td>0</td><td>0</td><td>0</td></tr></tbody>
         </table>
       </div>
-      <!-- Events & Chat moved to left panel -->
-      <div class="panel-section" style="flex:1;display:flex;flex-direction:column;min-height:0;">
-        <div class="panel-title">Events &amp; Chat</div>
-        <div class="event-log" id="event-log" style="flex:1;overflow-y:auto;max-height:200px;display:flex;flex-direction:column;gap:.2rem;margin-bottom:.4rem;"></div>
-        <div class="chat-input-row">
-          <input class="chat-input" id="chat-input" type="text" placeholder="Chat..." maxlength="120" onkeydown="if(event.key==='Enter')sendChat()"/>
-          <button class="chat-send-btn" onclick="sendChat()">&#8594;</button>
-        </div>
-      </div>
+
     </div>
     <!-- CENTER -->
     <div class="center-area">
@@ -356,7 +358,7 @@ input:focus{border-color:var(--gold-dim);}
     <div class="side-panel" style="display:flex;flex-direction:column;gap:.75rem;">
       <div class="panel-section">
         <div class="panel-title">Trump</div>
-        <div style="display:flex;align-items:flex-start;gap:.5rem;">
+        <div style="display:flex;align-items:flex-start;gap:.2rem;">
           <div style="flex:1;">
             <div id="right-trump" style="font-size:1.05rem;margin-bottom:.3rem;"></div>
             <div class="super-trump-label" id="right-super-label" style="display:none;">Super Trump:</div>
@@ -375,6 +377,15 @@ input:focus{border-color:var(--gold-dim);}
       </div>
       <div class="panel-section" id="right-ou-section" style="display:none;">
         <div id="right-over-under"></div>
+      </div>
+      <!-- Events & Chat -->
+      <div class="panel-section" style="flex:1;display:flex;flex-direction:column;min-height:0;">
+        <div class="panel-title">Events &amp; Chat</div>
+        <div class="event-log" id="event-log" style="flex:1;overflow-y:auto;max-height:200px;display:flex;flex-direction:column;gap:.2rem;margin-bottom:.4rem;"></div>
+        <div class="chat-input-row">
+          <input class="chat-input" id="chat-input" type="text" placeholder="Chat..." maxlength="120" onkeydown="if(event.key==='Enter')sendChat()"/>
+          <button class="chat-send-btn" onclick="sendChat()">&#8594;</button>
+        </div>
       </div>
     </div>
   </div>
@@ -427,13 +438,15 @@ input:focus{border-color:var(--gold-dim);}
 
 <!-- Game End Modal -->
 <div class="modal-overlay" id="game-end-modal">
-  <div class="modal" style="max-width:480px;">
+  <div class="modal" style="max-width:480px;position:relative;">
+    <button onclick="minimizeEndModal('game-end-modal','game-end-minimized')" title="Minimize" style="position:absolute;top:.5rem;right:.5rem;background:none;border:1px solid var(--border);color:var(--text-dim);border-radius:4px;padding:.1rem .5rem;cursor:pointer;font-size:.85rem;">—</button>
     <h2>Game Over</h2>
     <div class="winner-banner" id="winner-banner"></div>
     <div class="podium" id="final-podium"></div>
     <button class="btn" onclick="playAgain()" style="margin-top:1rem;">Play Again</button>
   </div>
 </div>
+<div id="game-end-minimized" style="display:none;position:fixed;bottom:1rem;right:1rem;z-index:200;background:var(--panel-bg);border:1px solid var(--gold-dim);border-radius:8px;padding:.5rem 1rem;cursor:pointer;color:var(--gold);font-size:.9rem;" onclick="restoreEndModal('game-end-modal','game-end-minimized')">🏆 Game Over — click to restore</div>
 
 
 <!-- Stage 1 End / Stage 2 Opt-in -->
@@ -518,13 +531,15 @@ input:focus{border-color:var(--gold-dim);}
 
 <!-- Final Results -->
 <div class="modal-overlay" id="final-end-modal">
-  <div class="modal" style="max-width:600px;">
+  <div class="modal" style="max-width:600px;position:relative;">
+    <button onclick="minimizeEndModal('final-end-modal','final-end-minimized')" title="Minimize" style="position:absolute;top:.5rem;right:.5rem;background:none;border:1px solid var(--border);color:var(--text-dim);border-radius:4px;padding:.1rem .5rem;cursor:pointer;font-size:.85rem;">—</button>
     <h2 style="color:var(--gold);">Final Results</h2>
     <div id="final-titles" style="margin-bottom:1.5rem;"></div>
     <table class="stats-table" id="final-scores-table" style="width:100%;margin-bottom:1rem;"></table>
     <button class="btn" onclick="playAgain()" style="margin-top:1rem;">Play Again</button>
   </div>
 </div>
+<div id="final-end-minimized" style="display:none;position:fixed;bottom:1rem;right:1rem;z-index:200;background:var(--panel-bg);border:1px solid var(--gold-dim);border-radius:8px;padding:.5rem 1rem;cursor:pointer;color:var(--gold);font-size:.9rem;" onclick="restoreEndModal('final-end-modal','final-end-minimized')">🏆 Final Results — click to restore</div>
 
 <!-- Stats Modal -->
 <div class="modal-overlay" id="stats-modal">
@@ -1388,6 +1403,15 @@ function renderS2BidPanel(state){
   panel.style.display='block';
 }
 
+
+function minimizeEndModal(modalId, minId){
+  document.getElementById(modalId).classList.remove('open');
+  document.getElementById(minId).style.display='block';
+}
+function restoreEndModal(modalId, minId){
+  document.getElementById(modalId).classList.add('open');
+  document.getElementById(minId).style.display='none';
+}
 </script>
 </body>
 </html>
