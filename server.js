@@ -256,6 +256,31 @@ function startRound(room) {
   room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
   room.trickLeaderIndex = room.currentPlayerIndex;
 
+  // Count flipped card toward wizard/jester seen tables (not last round of Stage 1)
+  // Count flipped card — same logic as played cards.
+  // Flipped card is added to seen with current round tag.
+  // Counter goes to 1 on first sighting; goes to 2 only if same suit already seen this round
+  // (i.e. a played card of same suit in same round confirms 2 distinct copies).
+  if (trumpCard && room.currentRound < room.numRounds) {
+    if (trumpCard.type === 'wizard') {
+      const wizKey = trumpCard.suit;
+      if (!room.seenWizards[wizKey]) room.seenWizards[wizKey] = { rounds: [], confirmedDistinct: 0 };
+      const wiz = room.seenWizards[wizKey];
+      const timesThisRound = wiz.rounds.filter(r => r === room.currentRound).length;
+      if (wiz.confirmedDistinct === 0) { wiz.confirmedDistinct = 1; room.totalWizards++; }
+      else if (wiz.confirmedDistinct === 1 && timesThisRound >= 1) { wiz.confirmedDistinct = 2; room.totalWizards++; }
+      wiz.rounds.push(room.currentRound);
+    } else if (trumpCard.type === 'jester') {
+      const jestKey = trumpCard.suit;
+      if (!room.seenJesters[jestKey]) room.seenJesters[jestKey] = { rounds: [], confirmedDistinct: 0 };
+      const jest = room.seenJesters[jestKey];
+      const timesThisRound = jest.rounds.filter(r => r === room.currentRound).length;
+      if (jest.confirmedDistinct === 0) { jest.confirmedDistinct = 1; room.totalJesters++; }
+      else if (jest.confirmedDistinct === 1 && timesThisRound >= 1) { jest.confirmedDistinct = 2; room.totalJesters++; }
+      jest.rounds.push(room.currentRound);
+    }
+  }
+
   if (trumpSuit === 'dealer_choice') room.state = 'waiting_trump';
   else startBidding(room);
 
@@ -443,6 +468,28 @@ function startStage2(room) {
   for (let i = 0; i < room.players.length; i++) room.s2Tricks[i] = 0;
 
   addEvent(room, `Дразів begins! Dealer: ${room.players[room.s2DealerIndex].name}`, 'round');
+
+  // Count flipped card toward wizard/jester tables in Stage 2
+  if (trumpCard) {
+    const S2_FLIP_ROUND = -1; // sentinel round tag for stage 2 flipped card
+    if (trumpCard.type === 'wizard') {
+      const wizKey = trumpCard.suit;
+      if (!room.seenWizards[wizKey]) room.seenWizards[wizKey] = { rounds: [], confirmedDistinct: 0 };
+      const wiz = room.seenWizards[wizKey];
+      const timesThisRound = wiz.rounds.filter(r => r === S2_FLIP_ROUND).length;
+      if (wiz.confirmedDistinct === 0) { wiz.confirmedDistinct = 1; room.totalWizards++; }
+      else if (wiz.confirmedDistinct === 1 && timesThisRound >= 1) { wiz.confirmedDistinct = 2; room.totalWizards++; }
+      wiz.rounds.push(S2_FLIP_ROUND);
+    } else if (trumpCard.type === 'jester') {
+      const jestKey = trumpCard.suit;
+      if (!room.seenJesters[jestKey]) room.seenJesters[jestKey] = { rounds: [], confirmedDistinct: 0 };
+      const jest = room.seenJesters[jestKey];
+      const timesThisRound = jest.rounds.filter(r => r === S2_FLIP_ROUND).length;
+      if (jest.confirmedDistinct === 0) { jest.confirmedDistinct = 1; room.totalJesters++; }
+      else if (jest.confirmedDistinct === 1 && timesThisRound >= 1) { jest.confirmedDistinct = 2; room.totalJesters++; }
+      jest.rounds.push(S2_FLIP_ROUND);
+    }
+  }
 
   if (trumpValue === 'dealer_choice') {
     room.state = 's2_waiting_trump';
