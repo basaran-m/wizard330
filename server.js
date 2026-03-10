@@ -171,7 +171,7 @@ function broadcast(room) {
     const sock = io.sockets.sockets.get(p.id);
     if (sock) {
       const hand = s2States.includes(room.state) ? (room.s2Hands[i] || []) : (room.hands[i] || []);
-      sock.emit('game_state', { ...summary, myIndex: i, myHand: hand });
+      sock.emit('game_state', { ...summary, myIndex: i, myHand: hand, isHost: p.id === room.hostId });
     }
   });
 }
