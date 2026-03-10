@@ -27,6 +27,7 @@ function createRoom(code) {
   return {
     code,
     players: [],
+    hostId: null,
     state: 'lobby',
     numRounds: null,
     gameDeck: [],
@@ -672,6 +673,7 @@ io.on('connection', (socket) => {
     const code = Math.random().toString(36).substring(2, 7).toUpperCase();
     const room = createRoom(code);
     rooms[code] = room;
+    room.hostId = socket.id;
     room.players.push({ id: socket.id, name, score: 0, dead: false, reviveCount: 0, deathCount: 0 });
     socket.join(code);
     socket.roomCode = code;
@@ -693,7 +695,7 @@ io.on('connection', (socket) => {
   socket.on('set_num_rounds', ({ numRounds }) => {
     const room = rooms[socket.roomCode];
     if (!room || room.state !== 'lobby') return;
-    if (room.players.findIndex(p => p.id === socket.id) !== 0) return;
+    if (socket.id !== room.hostId) return;
     const max = Math.floor(120 / room.players.length);
     room.numRounds = Math.max(1, Math.min(parseInt(numRounds) || max, max));
     broadcast(room);
@@ -711,7 +713,7 @@ io.on('connection', (socket) => {
   socket.on('confirm_seating', () => {
     const room = rooms[socket.roomCode];
     if (!room || room.state !== 'seating') return;
-    if (room.players.findIndex(p => p.id === socket.id) !== 0) return;
+    if (socket.id !== room.hostId) return;
     initStats(room);
     const { gameDeck, remainder } = buildGameDeck(room.players.length, room.numRounds);
     room.gameDeck = gameDeck;
@@ -1050,7 +1052,7 @@ io.on('connection', (socket) => {
   socket.on('start_stage2', () => {
     const room = rooms[socket.roomCode];
     if (!room || room.state !== 'stage1_end') return;
-    if (room.players.findIndex(p => p.id === socket.id) !== 0) return; // host only
+    if (socket.id !== room.hostId) return; // host only
     // Stage 1 tiebreaker already resolved via card draw in endGame — finalRanking[0] is the winner
     room.s2DealerIndex = room.players.findIndex(p => p.name === room.finalRanking[0].name);
     startStage2Lobby(room);
@@ -1059,7 +1061,7 @@ io.on('connection', (socket) => {
   socket.on('skip_stage2', () => {
     const room = rooms[socket.roomCode];
     if (!room || room.state !== 'stage1_end') return;
-    if (room.players.findIndex(p => p.id === socket.id) !== 0) return;
+    if (socket.id !== room.hostId) return;
     // End game with Stage 1 scores only
     room.state = 'game_end';
     broadcast(room);
