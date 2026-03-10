@@ -458,7 +458,7 @@ input:focus{border-color:var(--gold-dim);}
     <div class="podium" id="s1-podium"></div>
     <div id="s1-host-btns" style="display:none;margin-top:1.5rem;display:flex;gap:1rem;flex-direction:column;">
       <button class="btn" onclick="startStage2()">Play Дразів (Stage 2) →</button>
-      <button class="btn" style="border-color:var(--text-dim);color:var(--text-dim);" onclick="skipStage2()">End Game Here</button>
+      <button class="btn" style="border-color:#7a7060;color:#b0a890;background:rgba(120,112,96,.1);" onclick="skipStage2()">End Game Here</button>
     </div>
     <p id="s1-waiting-msg" style="color:var(--text-dim);font-style:italic;text-align:center;margin-top:1rem;display:none;">Waiting for host to continue...</p>
   </div>
@@ -1264,7 +1264,8 @@ function openFinalEndModal(state){
 function renderS2Hand(state){
   const area=document.getElementById('hand-cards');
   const label=document.getElementById('hand-label');
-  const isMyTurn=state.state==='s2_playing'&&state.s2CurrentPlayerIndex===myIndex;
+  const isPlaying=state.state==='s2_playing'||state.state==='s2_playing_locked';
+  const isMyTurn=isPlaying&&state.s2CurrentPlayerIndex===myIndex;
   label.textContent=isMyTurn?'▶ Your Turn — Play a Card':'Your Hand';
   const trick=state.s2CurrentTrick||[];
   area.innerHTML=myHand.map((card,i)=>{
