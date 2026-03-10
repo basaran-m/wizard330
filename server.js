@@ -1051,17 +1051,9 @@ io.on('connection', (socket) => {
     const room = rooms[socket.roomCode];
     if (!room || room.state !== 'stage1_end') return;
     if (room.players.findIndex(p => p.id === socket.id) !== 0) return; // host only
-    // Check for Stage 1 tiebreaker
-    const top = room.finalRanking[0];
-    const topScore = top.score;
-    const topAlive = !top.dead;
-    const tied = room.finalRanking.filter(p => p.score === topScore && !p.dead);
-    if (tied.length > 1) {
-      doStage2Tiebreaker(room);
-    } else {
-      room.s2DealerIndex = room.players.findIndex(p => p.name === room.finalRanking[0].name);
-      startStage2Lobby(room);
-    }
+    // Stage 1 tiebreaker already resolved via card draw in endGame — finalRanking[0] is the winner
+    room.s2DealerIndex = room.players.findIndex(p => p.name === room.finalRanking[0].name);
+    startStage2Lobby(room);
   });
 
   socket.on('skip_stage2', () => {
