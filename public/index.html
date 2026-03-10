@@ -313,6 +313,17 @@ input:focus{border-color:var(--gold-dim);}
           <button class="suit-btn spades" onclick="setTrump('spades')">&#9824; Spades</button>
         </div>
       </div>
+      <div class="bid-panel" id="s2-bid-panel" style="display:none;">
+        <div class="bid-panel-title">Дразів — Place Your Bid</div>
+        <div class="bid-panel-info" id="s2-bid-panel-info"></div>
+        <div class="bid-chips" id="s2-bid-chips"></div>
+        <div class="bid-sum-display" id="s2-bid-sum-display"></div>
+      </div>
+      <div class="bid-panel" id="s2-trump-value-panel" style="display:none;">
+        <div class="bid-panel-title">Choose Trump Value</div>
+        <div class="bid-panel-info">A Jester was flipped — choose a trump value.</div>
+        <div class="bid-chips" id="s2-trump-value-chips"></div>
+      </div>
       <div class="table-container" id="table-container">
         <div class="table-oval"></div>
         <div class="table-trick-cards" id="table-trick-cards"></div>
@@ -1078,26 +1089,8 @@ function handleStage2Modals(state){
   }
   closeModal('s2-lobby-modal');
 
-  // S2 Trump selection
-  if(state.state==='s2_waiting_trump'){
-    const isDealer=myIndex===state.s2DealerIndex;
-    const vals=[2,3,4,5,6,7,8,9,10,'J','Q','K','A'];
-    const numVals=[2,3,4,5,6,7,8,9,10,11,12,13,14];
-    document.getElementById('s2-trump-btns').innerHTML=isDealer?vals.map((v,i)=>
-      `<button class="btn" style="width:auto;padding:.4rem .8rem;" onclick="socket.emit('s2_set_trump',{value:${numVals[i]}})">${v}</button>`
-    ).join(''):'';
-    document.getElementById('s2-trump-waiting').style.display=isDealer?'none':'block';
-    document.getElementById('s2-trump-btns').style.display=isDealer?'flex':'none';
-    openModal('s2-trump-modal');
-    return;
-  }
-  closeModal('s2-trump-modal');
-
-  // S2 Bidding
-  if(state.state==='s2_bidding'){
-    renderS2BidPanel(state);
-    return;
-  }
+  // s2_waiting_trump handled inline by renderS2BidPanel
+  const _stm=document.getElementById('s2-trump-modal');if(_stm)_stm.classList.remove('open');
 
   // S2 Dealer adjust
   if(state.state==='s2_dealer_adjust'){
@@ -1112,12 +1105,12 @@ function handleStage2Modals(state){
 
   // Final end
   if(state.state==='final_end'){
-    closeModal('s2-bid-modal');
+    const _bp=document.getElementById('s2-bid-panel');if(_bp)_bp.style.display='none';
     openFinalEndModal(state);
     return;
   }
   closeModal('final-end-modal');
-  if(!['s2_bidding'].includes(state.state)) closeModal('s2-bid-modal');
+  if(!['s2_bidding'].includes(state.state)){const _bp=document.getElementById('s2-bid-panel');if(_bp)_bp.style.display='none';}
 }
 
 function openFinalEndModal(state){
@@ -1211,46 +1204,77 @@ function renderS2Status(state){
 }
 
 function renderS2Table(state){
-  // Render trump info for stage 2
-  const trumpEl=document.getElementById('trump-value-display');
+  // Update right panel trump info
+  const trumpEl=document.getElementById('right-trump');
   if(trumpEl){
     if(state.s2TrumpValue&&state.s2TrumpValue!=='dealer_choice'){
       const vl={11:'J',12:'Q',13:'K',14:'A'};
-      trumpEl.textContent='Trump Value: '+(vl[state.s2TrumpValue]||state.s2TrumpValue);
+      trumpEl.innerHTML=`<span style="color:var(--gold);">Trump Value: ${vl[state.s2TrumpValue]||state.s2TrumpValue}</span>`;
     } else if(state.s2TrumpValue===null){
-      trumpEl.textContent='No Trump Value';
+      trumpEl.innerHTML='<span style="color:var(--text-dim);">No Trump</span>';
     } else {
-      trumpEl.textContent='Trump Value: TBD';
+      trumpEl.innerHTML='<span style="color:var(--text-dim);">TBD</span>';
     }
   }
-  // Render current trick on table
-  const table=document.getElementById('trick-table');
-  if(!table)return;
-  const n=state.players.length;
-  const trick=state.s2CurrentTrick||[];
-  table.innerHTML=trick.map(p=>{
-    const slot=(p.playerIndex-myIndex+n)%n;
-    return `<div class="table-card slot-${slot}">${renderCardHTML(p.card,null,false,false,null,false)}<div class="table-name">${escHtml(state.players[p.playerIndex].name)}</div></div>`;
+  // Hide super trump label
+  const stLabel=document.getElementById('right-super-label');
+  const stVal=document.getElementById('right-super-value');
+  if(stLabel) stLabel.style.display='none';
+  if(stVal) stVal.textContent='';
+
+  // Clear Stage 1 trick cards from table
+  const trickArea=document.getElementById('table-trick-cards');
+  if(trickArea){
+    const trick=state.s2CurrentTrick||[];
+    if(trick.length===0){trickArea.innerHTML='';}
+    else{
+      const n=state.players.length;
+      trickArea.innerHTML=trick.map(p=>renderCardHTML(p.card,null,false,false,null,false)).join('');
+    }
+  }
+
+  // Update scores in left panel
+  document.getElementById('scores-list').innerHTML=state.players.map((p,i)=>{
+    const s1=state.stage1Scores?state.stage1Scores.find(s=>s.playerIndex===i):null;
+    const s1Score=s1?s1.score:p.score;
+    const isActive=state.s2CurrentPlayerIndex===i;
+    return `<div class="score-row ${isActive?'active-turn':''}">
+      <span class="p-name">${isActive?'<span class="turn-arrow">▶</span>':''}${escHtml(p.name)}</span>
+      <span class="p-score">${s1Score}</span></div>`;
   }).join('');
+
   // Render bids panel for stage 2
   renderS2BidsPanel(state);
 }
 
 function renderS2BidsPanel(state){
-  const el=document.getElementById('bids-tricks-body');
+  const el=document.getElementById('bids-list');
   if(!el)return;
-  const n=state.players.length;
   el.innerHTML=state.players.map((p,i)=>{
     const bid=state.s2Bids&&state.s2Bids[i]!==undefined?state.s2Bids[i]:'—';
     const tricks=state.s2Tricks&&state.s2Tricks[i]!==undefined?state.s2Tricks[i]:'0';
     const isActive=state.s2CurrentPlayerIndex===i;
-    return `<tr class="${isActive?'active-player':''}"><td>${escHtml(p.name)}</td><td>${bid}</td><td>${tricks}</td></tr>`;
+    return `<div class="bid-row ${isActive?'active-turn':''}">
+      <span class="p-name">${isActive?'▶ ':''}${escHtml(p.name)}</span>
+      <span class="bid-val">${bid}</span>
+      <span class="tricks-val">${tricks}</span></div>`;
   }).join('');
-  // Update over/under
-  const ouEl=document.getElementById('over-under-display');
-  if(ouEl&&state.s2OverUnder!==undefined&&state.state==='s2_playing'){
-    const ou=state.s2OverUnder;
-    ouEl.textContent=ou>0?`+${ou} over`:ou<0?`${ou} under`:'Exactly right';
+  // Over/under
+  const ouSection=document.getElementById('right-ou-section');
+  const ouDiv=document.getElementById('right-over-under');
+  if(ouSection&&ouDiv&&state.state==='s2_playing'){
+    ouSection.style.display='block';
+    const ou=state.s2OverUnder||0;
+    if(ou>0)ouDiv.innerHTML=`<span class="over-under-badge over">+${ou} over</span>`;
+    else if(ou<0)ouDiv.innerHTML=`<span class="over-under-badge under">${ou} under</span>`;
+    else ouDiv.innerHTML=`<span class="over-under-badge exact">Exact!</span>`;
+  } else if(ouSection){ouSection.style.display='none';}
+  // Update right bid sum
+  const sumEl=document.getElementById('right-bid-sum');
+  if(sumEl){
+    const total=Object.values(state.s2Bids||{}).reduce((s,b)=>s+b,0);
+    const bidsIn=Object.keys(state.s2Bids||{}).length;
+    sumEl.textContent=bidsIn>0?`Bid sum: ${total} / ${state.s2N}`:'';
   }
 }
 
@@ -1258,35 +1282,42 @@ function renderS2BidsPanel(state){
 function s2PlaceBid(bid){ socket.emit('s2_place_bid',{bid}); }
 
 function renderS2BidPanel(state){
-  if(state.state!=='s2_bidding'&&state.state!=='s2_dealer_adjust'){
-    closeModal('s2-bid-modal');
+  const panel=document.getElementById('s2-bid-panel');
+  const tvPanel=document.getElementById('s2-trump-value-panel');
+  if(!panel)return;
+  // Trump value selection
+  if(state.state==='s2_waiting_trump'){
+    panel.style.display='none';
+    if(tvPanel){
+      if(myIndex===state.s2DealerIndex){
+        const vals=[2,3,4,5,6,7,8,9,10,11,12,13,14];
+        const labels={11:'J',12:'Q',13:'K',14:'A'};
+        document.getElementById('s2-trump-value-chips').innerHTML=vals.map(v=>
+          `<button class="bid-chip" onclick="socket.emit('s2_set_trump',{value:${v}})">${labels[v]||v}</button>`
+        ).join('');
+        tvPanel.style.display='block';
+      } else {
+        tvPanel.style.display='none';
+      }
+    }
     return;
   }
-  if(state.state==='s2_dealer_adjust'){
-    closeModal('s2-bid-modal');
-    return; // handled by s2-adjust-modal
-  }
+  if(tvPanel) tvPanel.style.display='none';
+  if(state.state!=='s2_bidding'){panel.style.display='none';return;}
   const isMyTurn=state.s2CurrentPlayerIndex===myIndex;
   const n=state.s2N;
   const total=Object.values(state.s2Bids||{}).reduce((s,b)=>s+b,0);
   const cp=state.players[state.s2CurrentPlayerIndex];
-  document.getElementById('s2-bid-sum').textContent=`Total bids so far: ${total} / ${n}`;
+  document.getElementById('s2-bid-sum-display').textContent=`Bids so far: ${total} / ${n}`;
   if(isMyTurn){
-    document.getElementById('s2-bid-status').textContent=`Place your bid (0–${n}):`;
-    let btns='';
-    for(let b=0;b<=n;b++) btns+=`<button class="bid-chip" onclick="s2PlaceBid(${b})">${b}</button>`;
-    document.getElementById('s2-bid-btns').innerHTML=btns;
-    document.getElementById('s2-bid-btns').style.display='flex';
-    document.getElementById('s2-bid-waiting').style.display='none';
+    document.getElementById('s2-bid-panel-info').textContent=`Place your bid (0–${n}):`;
+    document.getElementById('s2-bid-chips').innerHTML=
+      Array.from({length:n+1},(_,b)=>`<button class="bid-chip" onclick="s2PlaceBid(${b})">${b}</button>`).join('');
   } else {
-    document.getElementById('s2-bid-status').textContent='';
-    document.getElementById('s2-bid-btns').innerHTML='';
-    document.getElementById('s2-bid-btns').style.display='none';
-    const waiting=document.getElementById('s2-bid-waiting');
-    waiting.textContent=`Waiting for ${escHtml(cp?.name||'?')} to bid...`;
-    waiting.style.display='block';
+    document.getElementById('s2-bid-panel-info').textContent=`Waiting for ${escHtml(cp?.name||'?')} to bid...`;
+    document.getElementById('s2-bid-chips').innerHTML='';
   }
-  openModal('s2-bid-modal');
+  panel.style.display='block';
 }
 
 </script>
