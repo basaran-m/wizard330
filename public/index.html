@@ -76,7 +76,7 @@ input:focus{border-color:var(--gold-dim);}
 #game-screen{flex-direction:column;min-height:100vh;}
 .game-header{display:flex;align-items:center;justify-content:space-between;padding:.6rem 1.2rem;background:var(--surface);border-bottom:1px solid var(--border);}
 .game-title{font-family:'Cinzel Decorative',serif;font-size:1rem;color:var(--gold);}
-.game-body{flex:1;display:grid;grid-template-columns:25% 1fr 25%;padding:.6rem;gap:.6rem;overflow:auto;min-height:0;}
+.game-body{flex:1;display:grid;grid-template-columns:20% 1fr 20%;padding:.6rem;gap:.6rem;overflow:auto;min-height:0;}
 
 /* SIDE PANELS */
 .side-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;overflow-y:auto;max-height:calc(100vh - 100px);font-size:1rem;}
@@ -446,7 +446,7 @@ input:focus{border-color:var(--gold-dim);}
     <button class="btn" onclick="playAgain()" style="margin-top:1rem;">Play Again</button>
   </div>
 </div>
-<div id="game-end-minimized" style="display:none;position:fixed;bottom:1rem;right:1rem;z-index:200;background:var(--panel-bg);border:1px solid var(--gold-dim);border-radius:8px;padding:.5rem 1rem;cursor:pointer;color:var(--gold);font-size:.9rem;" onclick="restoreEndModal('game-end-modal','game-end-minimized')">🏆 Game Over — click to restore</div>
+<div id="game-end-minimized" style="display:none;position:fixed;bottom:1.6rem;right:1.4rem;z-index:200;background:var(--surface);border:1px solid var(--gold-dim);border-radius:6px;padding:.35rem .8rem;cursor:pointer;color:var(--gold);font-size:.8rem;" onclick="restoreEndModal('game-end-modal','game-end-minimized')">🏆 Game Over — click to restore</div>
 
 
 <!-- Stage 1 End / Stage 2 Opt-in -->
@@ -463,7 +463,7 @@ input:focus{border-color:var(--gold-dim);}
     <p id="s1-waiting-msg" style="color:var(--text-dim);font-style:italic;text-align:center;margin-top:1rem;display:none;">Waiting for host to continue...</p>
   </div>
 </div>
-<div id="stage1-end-minimized" style="display:none;position:fixed;bottom:1rem;right:1rem;z-index:200;background:var(--panel-bg);border:1px solid var(--gold-dim);border-radius:8px;padding:.5rem 1rem;cursor:pointer;color:var(--gold);font-size:.9rem;" onclick="restoreEndModal('stage1-end-modal','stage1-end-minimized')">📊 Stage 1 Results — click to restore</div>
+<div id="stage1-end-minimized" style="display:none;position:fixed;bottom:1.6rem;right:1.4rem;z-index:200;background:var(--surface);border:1px solid var(--gold-dim);border-radius:6px;padding:.35rem .8rem;cursor:pointer;color:var(--gold);font-size:.8rem;" onclick="restoreEndModal('stage1-end-modal','stage1-end-minimized')">📊 Stage 1 Results — click to restore</div>
 
 <!-- Stage 2 Tiebreaker -->
 <div class="modal-overlay" id="s2-tiebreaker-modal">
@@ -541,7 +541,7 @@ input:focus{border-color:var(--gold-dim);}
     <button class="btn" onclick="playAgain()" style="margin-top:1rem;">Play Again</button>
   </div>
 </div>
-<div id="final-end-minimized" style="display:none;position:fixed;bottom:1rem;right:1rem;z-index:200;background:var(--panel-bg);border:1px solid var(--gold-dim);border-radius:8px;padding:.5rem 1rem;cursor:pointer;color:var(--gold);font-size:.9rem;" onclick="restoreEndModal('final-end-modal','final-end-minimized')">🏆 Final Results — click to restore</div>
+<div id="final-end-minimized" style="display:none;position:fixed;bottom:1.6rem;right:1.4rem;z-index:200;background:var(--surface);border:1px solid var(--gold-dim);border-radius:6px;padding:.35rem .8rem;cursor:pointer;color:var(--gold);font-size:.8rem;" onclick="restoreEndModal('final-end-modal','final-end-minimized')">🏆 Final Results — click to restore</div>
 
 <!-- Stats Modal -->
 <div class="modal-overlay" id="stats-modal">
@@ -1090,11 +1090,27 @@ function handleStage2Modals(state){
     const ranking=state.finalRanking||[];
     const winner=ranking.find(p=>!p.dead)||ranking[0];
     document.getElementById('s1-winner-banner').textContent=winner?`🏆 ${winner.name} wins Stage 1!`:'';
-    const medals=['1st','2nd','3rd','4th','5th','6th','7th','8th'];
+    const medals=['🥇','🥈','🥉','4th','5th','6th','7th','8th'];
+    const hasTie1=ranking.some(r=>r.tiebreakerCard);
+    const vl1={11:'J',12:'Q',13:'K',14:'A'};
+    const suitIcons1={hearts:'♥',diamonds:'♦',clubs:'♣',spades:'♠',star:'✦',grape:'●',bee:'⬡',seahorse:'⚲',hex:'⬡',knight:'♞',atlas:'A',dortmund:'D'};
+    const suitColors1={hearts:'#e74c3c',diamonds:'#e74c3c',clubs:'var(--text)',spades:'var(--text)'};
+    function tbLabel1(card){
+      if(!card)return '';
+      if(card.type==='normal') return `<span style="color:${suitColors1[card.suit]||'var(--text)'};font-weight:600;margin-left:.5rem;">${vl1[card.value]||card.value}${suitIcons1[card.suit]||card.suit}</span>`;
+      if(card.type==='wizard') return `<span style="color:var(--wizard-color);margin-left:.5rem;">🧙${card.suit}</span>`;
+      if(card.type==='jester') return `<span style="color:var(--jester-color);margin-left:.5rem;">🃏${card.suit}</span>`;
+      return '';
+    }
     document.getElementById('s1-podium').innerHTML=ranking.map((p,i)=>{
       const sd=p.dead?`:( ${p.score}`:p.score;
-      return `<div class="podium-row ${p.dead?'is-dead':''}"><div class="podium-rank">${medals[i]||i+1}</div><div class="podium-name">${escHtml(p.name)}${p.dead?' ✝':''}</div><div class="podium-score">${sd}</div></div>`;
-    }).join('');
+      const tbCell=hasTie1&&p.tiebreakerCard?`<span title="Tiebreaker card">${tbLabel1(p.tiebreakerCard)}</span>`:'';
+      return `<div class="podium-row ${p.dead?'is-dead':''}">
+        <div class="podium-rank">${medals[i]||i+1}</div>
+        <div class="podium-name">${escHtml(p.name)}${p.dead?' ✝':''}${tbCell}</div>
+        <div class="podium-score">${sd}</div>
+      </div>`;
+    }).join('')+(hasTie1?'<p style="font-size:.75rem;color:var(--text-dim);margin-top:.5rem;text-align:center;">* Tied scores broken by card draw (normal &gt; wizard/jester; ♠&gt;♥&gt;♣&gt;♦)</p>':'');
     const isHost=myIndex===0;
     document.getElementById('s1-host-btns').style.display=isHost?'flex':'none';
     document.getElementById('s1-waiting-msg').style.display=isHost?'none':'block';
@@ -1106,11 +1122,38 @@ function handleStage2Modals(state){
   // Tiebreaker
   if(state.state==='s2_tiebreaker'){
     const cards=state.s2TiebreakerCards||[];
-    document.getElementById('s2-tiebreaker-cards').innerHTML=cards.map(c=>
-      `<div style="padding:.4rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;">
-        <span>${escHtml(c.name)}</span><span style="color:var(--gold);">${cardLabel(c.card)}</span>
-      </div>`
-    ).join('');
+    // Determine winner (first entry after sort = winner)
+    const winner = cards[0];
+    // Build tiebreaker display with card visuals
+    const cardRows = cards.map((c,i) => {
+      const isWinner = i === 0;
+      const card = c.card;
+      const vl={11:'J',12:'Q',13:'K',14:'A'};
+      const suitIcons={hearts:'♥',diamonds:'♦',clubs:'♣',spades:'♠',star:'✦',grape:'●',bee:'⬡',seahorse:'⚲',hex:'⬡',knight:'♞',atlas:'A',dortmund:'D'};
+      const suitColors={hearts:'#e74c3c',diamonds:'#e74c3c',clubs:'#e8e0d0',spades:'#e8e0d0'};
+      let cardLabel='', cardColor='var(--text)';
+      if(card.type==='normal'){
+        cardLabel=(vl[card.value]||card.value)+(suitIcons[card.suit]||card.suit);
+        cardColor=suitColors[card.suit]||'var(--text)';
+      } else if(card.type==='wizard'){
+        cardLabel='🧙 Wiz('+card.suit+')'; cardColor='var(--wizard-color)';
+      } else if(card.type==='jester'){
+        cardLabel='🃏 Jest('+card.suit+')'; cardColor='var(--jester-color)';
+      }
+      return `<div style="display:flex;align-items:center;gap:.75rem;padding:.5rem .6rem;border-radius:6px;margin-bottom:.3rem;
+        background:${isWinner?'rgba(201,168,76,.15)':'rgba(26,26,40,.6)'};
+        border:1px solid ${isWinner?'var(--gold-dim)':'var(--border)'};">
+        <span style="font-size:1.2rem;">${isWinner?'👑':''+(i+1)+'.'}</span>
+        <span style="flex:1;color:${isWinner?'var(--gold)':'var(--text-mid)'};">${escHtml(c.name)}</span>
+        <span style="color:${cardColor};font-size:1.1rem;font-weight:600;">${cardLabel}</span>
+        ${isWinner?'<span style="font-size:.75rem;color:var(--gold);letter-spacing:.08em;">DEALER</span>':''}
+      </div>`;
+    }).join('');
+    // Explain tiebreaker rules briefly
+    const explanation = `<div style="font-size:.8rem;color:var(--text-dim);margin-top:.75rem;padding:.5rem;border:1px solid var(--border);border-radius:6px;line-height:1.5;">
+      <strong style="color:var(--text-mid);">Ranking:</strong> Normal cards beat Wizards & Jesters. Among normals: highest value wins; ties broken by suit (♠&gt;♥&gt;♣&gt;♦). Among Wizards/Jesters: suit order.
+    </div>`;
+    document.getElementById('s2-tiebreaker-cards').innerHTML=cardRows+explanation;
     const isHost=myIndex===0;
     document.getElementById('s2-tiebreaker-continue').style.display=isHost&&cards.length>0?'block':'none';
     document.getElementById('s2-tiebreaker-waiting').style.display=!isHost?'block':'none';
@@ -1178,23 +1221,52 @@ function openFinalEndModal(state){
     </div>`
   ).join('') || '<p style="color:var(--text-dim);text-align:center;">No titles awarded.</p>';
 
-  const medals=['1st','2nd','3rd','4th','5th','6th','7th','8th'];
+  const medals=['🥇','🥈','🥉','4th','5th','6th','7th','8th'];
+  // Check which players have tiebreaker cards
+  const hasTiebreaker = ranked.some(r => r.tiebreakerCard);
+  const vl={11:'J',12:'Q',13:'K',14:'A'};
+  const suitIcons={hearts:'♥',diamonds:'♦',clubs:'♣',spades:'♠',star:'✦',grape:'●',bee:'⬡',seahorse:'⚲',hex:'⬡',knight:'♞',atlas:'A',dortmund:'D'};
+  const suitColors={hearts:'#e74c3c',diamonds:'#e74c3c',clubs:'#e8e0d0',spades:'#e8e0d0'};
+  function tiebreakerCardLabel(card){
+    if(!card)return '';
+    if(card.type==='normal'){
+      const col=suitColors[card.suit]||'var(--text)';
+      return `<span style="color:${col};font-weight:600;">${vl[card.value]||card.value}${suitIcons[card.suit]||card.suit}</span>`;
+    }
+    if(card.type==='wizard') return `<span style="color:var(--wizard-color);">🧙${card.suit}</span>`;
+    if(card.type==='jester') return `<span style="color:var(--jester-color);">🃏${card.suit}</span>`;
+    return '';
+  }
   document.getElementById('final-scores-table').innerHTML=`
     <thead><tr>
       <th>Rank</th><th>Player</th>
-      <th>Wizard Score</th><th>Дразів Score</th><th>Product</th><th>Title</th>
+      <th>Wizard</th><th>Дразів</th><th>Product</th>
+      ${hasTiebreaker?'<th title="Card drawn to break tied scores">Tiebreaker</th>':''}
+      <th>Title</th>
     </tr></thead>
     <tbody>${ranked.map((r,i)=>{
       const catLabel={'positive':'','negative':'−','zero':'0','double_negative':'='}[r.cat]||'';
-      return `<tr>
-        <td>${medals[i]||i+1}</td>
+      // Check if this player was in a tie (has tiebreaker card)
+      const tbCell = hasTiebreaker
+        ? `<td style="text-align:center;">${r.tiebreakerCard ? tiebreakerCardLabel(r.tiebreakerCard) : '<span style="color:var(--text-dim);">—</span>'}</td>`
+        : '';
+      return `<tr style="${i===0?'background:rgba(201,168,76,.08);':''}">
+        <td style="font-size:1.1rem;">${medals[i]||i+1}</td>
         <td>${escHtml(r.name)}</td>
         <td>${r.stage1Score}</td>
         <td>${r.stage2Score}</td>
-        <td>${catLabel}${Math.abs(r.product)}</td>
+        <td><strong>${catLabel}${Math.abs(r.product)}</strong></td>
+        ${tbCell}
         <td style="color:var(--gold);">${r.title?escHtml(r.title):''}</td>
       </tr>`;
     }).join('')}</tbody>`;
+  // If there was a tiebreaker, add explanation note
+  if(hasTiebreaker){
+    const note=document.createElement('p');
+    note.style.cssText='font-size:.8rem;color:var(--text-dim);margin-top:.5rem;text-align:center;';
+    note.textContent='* Tied scores were broken by card draw — highest card wins (normal > wizard/jester; suit: ♠>♥>♣>♦)';
+    document.getElementById('final-scores-table').after(note);
+  }
   openModal('final-end-modal');
 }
 
@@ -1237,10 +1309,10 @@ function renderFlippedCard(state){
   if(!el)return;
   const card=state.stage===2?state.s2TrumpCard:state.trumpCard;
   if(!card){el.innerHTML='';return;}
-  // Render at 50% scale; use margin trick to collapse the extra whitespace
-  const w=Math.round(82*0.5), h=Math.round(118*0.5);
+  // Scale to 70% — tall enough to span trump suit + super trump + toggle lines
+  const sc=0.7, w=Math.round(82*sc), h=Math.round(118*sc);
   el.innerHTML=`<div style="width:${w}px;height:${h}px;overflow:hidden;flex-shrink:0;">
-    <div style="transform:scale(0.5);transform-origin:top left;display:inline-block;">${renderCardHTML(card,null,false,false,null,false)}</div>
+    <div style="transform:scale(${sc});transform-origin:top left;display:inline-block;">${renderCardHTML(card,null,false,false,null,false)}</div>
   </div>`;
 }
 
