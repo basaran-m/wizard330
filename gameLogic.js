@@ -347,12 +347,20 @@ function currentTrickWinner2(plays, trumpValue) {
   const maxGroup = Math.max(...groups);
   const topGroupPlays = normalPlays.filter(p => getValueGroup(p.card.value) === maxGroup);
 
-  // Within top group: highest suit wins; tie → first played
-  topGroupPlays.sort((a, b) => {
+  // Within top group:
+  // 1. Led value beats all other values
+  // 2. Among non-led-value cards, suit rank determines winner
+  // 3. Tie on suit → first played
+  const { value: ledValue } = effectiveLedValue(plays);
+  const ledPlays = ledValue ? topGroupPlays.filter(p => p.card.value === ledValue) : [];
+  const nonLedPlays = topGroupPlays.filter(p => !ledValue || p.card.value !== ledValue);
+
+  const candidates = ledPlays.length > 0 ? ledPlays : topGroupPlays;
+  candidates.sort((a, b) => {
     const sd = SUITS.indexOf(a.card.suit) - SUITS.indexOf(b.card.suit);
     return sd !== 0 ? sd : plays.indexOf(a) - plays.indexOf(b);
   });
-  return topGroupPlays[0];
+  return candidates[0];
 }
 
 function determineTrickWinner2(plays, trumpValue) {

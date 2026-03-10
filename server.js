@@ -1093,7 +1093,8 @@ io.on('connection', (socket) => {
       const winnerIndex = determineTrickWinner2(room.s2CurrentTrick, room.s2TrumpValue);
       room.s2Tricks[winnerIndex]++;
       const winnerName = room.players[winnerIndex].name;
-      addEvent(room, `${winnerName} won the trick`, 'trick');
+      const winCard = room.s2CurrentTrick.find(p => p.playerIndex === winnerIndex)?.card;
+      addEvent(room, `${winnerName} won the trick with ${cardDisplayName(winCard)}`, 'trick');
       room.state = 's2_playing';
       broadcast(room);
       const totalTricks = Object.values(room.s2Tricks).reduce((s, t) => s + t, 0);
