@@ -137,6 +137,7 @@ input:focus{border-color:var(--gold-dim);}
 .queue-card-mini{display:inline-flex;align-items:center;gap:.2rem;padding:.2rem .5rem;border-radius:6px;border:1px solid var(--jester-color);font-size:.82rem;background:rgba(230,126,22,.08);color:var(--text);}
 
 /* CARDS */
+.card-small{transform:scale(0.55);transform-origin:top right;display:inline-block;}
 .card{width:var(--card-w);height:var(--card-h);border-radius:7px;border:1.5px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:transform .15s,box-shadow .15s,border-color .15s;user-select:none;font-family:'Crimson Pro',serif;font-weight:600;background:var(--card-bg);flex-shrink:0;}
 .card:hover{transform:translateY(-8px);box-shadow:0 12px 30px rgba(0,0,0,.5);}
 .card.disabled{cursor:default;opacity:.45;}
@@ -275,7 +276,7 @@ input:focus{border-color:var(--gold-dim);}
   </div>
   <div class="game-body">
     <!-- LEFT PANEL -->
-    <div class="side-panel">
+    <div class="side-panel" style="display:flex;flex-direction:column;gap:.75rem;">
       <div class="panel-section">
         <div class="panel-title">Scores</div>
         <div id="scores-list"></div>
@@ -289,16 +290,21 @@ input:focus{border-color:var(--gold-dim);}
         </table>
       </div>
       <div class="panel-section" id="left-jest-section">
-        <div class="panel-title">🃏 Jesters Seen</div>
+        <div class="panel-title" style="color:var(--jester-color);">🃏 Jesters Seen</div>
         <div id="left-jest-total" style="font-size:.95rem;color:var(--jester-color);margin-bottom:.4rem;"></div>
         <table class="wiz-table">
-          <thead><tr><th>X</th><th>N</th><th>A</th><th>D</th></tr></thead>
+          <thead><tr style="color:var(--jester-color);"><th>X</th><th>N</th><th>A</th><th>D</th></tr></thead>
           <tbody><tr id="jest-suit-row"><td>0</td><td>0</td><td>0</td><td>0</td></tr></tbody>
         </table>
       </div>
-      <div class="panel-section" id="left-toggle-section">
-        <div class="panel-title">Toggle</div>
-        <div id="left-toggle"></div>
+      <!-- Events & Chat moved to left panel -->
+      <div class="panel-section" style="flex:1;display:flex;flex-direction:column;min-height:0;">
+        <div class="panel-title">Events &amp; Chat</div>
+        <div class="event-log" id="event-log" style="flex:1;overflow-y:auto;max-height:200px;display:flex;flex-direction:column;gap:.2rem;margin-bottom:.4rem;"></div>
+        <div class="chat-input-row">
+          <input class="chat-input" id="chat-input" type="text" placeholder="Chat..." maxlength="120" onkeydown="if(event.key==='Enter')sendChat()"/>
+          <button class="chat-send-btn" onclick="sendChat()">&#8594;</button>
+        </div>
       </div>
     </div>
     <!-- CENTER -->
@@ -350,10 +356,17 @@ input:focus{border-color:var(--gold-dim);}
     <div class="side-panel" style="display:flex;flex-direction:column;gap:.75rem;">
       <div class="panel-section">
         <div class="panel-title">Trump</div>
-        <div id="right-trump" style="font-size:1.05rem;margin-bottom:.3rem;"></div>
-        <div class="super-trump-label" id="right-super-label" style="display:none;">Super Trump:</div>
-        <div class="super-trump-value" id="right-super-value"></div>
-        <div id="right-flipped-card" style="margin-top:.5rem;"></div>
+        <div style="display:flex;align-items:flex-start;gap:.5rem;">
+          <div style="flex:1;">
+            <div id="right-trump" style="font-size:1.05rem;margin-bottom:.3rem;"></div>
+            <div class="super-trump-label" id="right-super-label" style="display:none;">Super Trump:</div>
+            <div class="super-trump-value" id="right-super-value"></div>
+            <div id="left-toggle-section" style="margin-top:.4rem;">
+              <div id="left-toggle"></div>
+            </div>
+          </div>
+          <div id="right-flipped-card" style="flex-shrink:0;"></div>
+        </div>
       </div>
       <div class="panel-section">
         <div class="panel-title">Bids / Tricks</div>
@@ -362,15 +375,6 @@ input:focus{border-color:var(--gold-dim);}
       </div>
       <div class="panel-section" id="right-ou-section" style="display:none;">
         <div id="right-over-under"></div>
-      </div>
-      <!-- Integrated Event / Chat -->
-      <div class="panel-section" style="flex:1;display:flex;flex-direction:column;min-height:0;">
-        <div class="panel-title">Events &amp; Chat</div>
-        <div class="event-log" id="event-log" style="flex:1;overflow-y:auto;max-height:240px;display:flex;flex-direction:column;gap:.2rem;margin-bottom:.4rem;"></div>
-        <div class="chat-input-row">
-          <input class="chat-input" id="chat-input" type="text" placeholder="Chat..." maxlength="120" onkeydown="if(event.key==='Enter')sendChat()"/>
-          <button class="chat-send-btn" onclick="sendChat()">&#8594;</button>
-        </div>
       </div>
     </div>
   </div>
@@ -747,7 +751,7 @@ function renderHeader(state){
   }
   // Toggle (Stage 1 only)
   const togSection=document.getElementById('left-toggle-section');
-  if(togSection) togSection.style.display=state.stage===2?'none':'block';
+  if(togSection) togSection.style.display=state.stage===2?'none':'flex';
   const togEl=document.getElementById('left-toggle');
   togEl.innerHTML='';
   const span=document.createElement('span');
@@ -1216,8 +1220,10 @@ function renderFlippedCard(state){
   if(!el)return;
   const card=state.stage===2?state.s2TrumpCard:state.trumpCard;
   if(!card){el.innerHTML='';return;}
-  el.innerHTML='<div style="font-size:.75rem;color:var(--text-dim);margin-bottom:.3rem;">Flipped Card:</div>'+
-    renderCardHTML(card,null,false,false,null,false);
+  // Small card: wrap in a container that constrains height to ~2 lines of text
+  el.innerHTML=`<div style="width:${Math.round(82*0.55)}px;height:${Math.round(118*0.55)}px;overflow:visible;position:relative;">
+    <div class="card-small">${renderCardHTML(card,null,false,false,null,false)}</div>
+  </div>`;
 }
 
 function renderS2Status(state){
