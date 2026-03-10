@@ -358,7 +358,7 @@ input:focus{border-color:var(--gold-dim);}
     <div class="side-panel" style="display:flex;flex-direction:column;gap:.75rem;">
       <div class="panel-section">
         <div class="panel-title">Trump</div>
-        <div style="display:flex;align-items:flex-start;gap:.2rem;">
+        <div style="display:inline-flex;align-items:flex-start;gap:0;">
           <div style="flex:1;">
             <div id="right-trump" style="font-size:1.05rem;margin-bottom:.3rem;"></div>
             <div class="super-trump-label" id="right-super-label" style="display:none;">Super Trump:</div>
@@ -1110,7 +1110,7 @@ function handleStage2Modals(state){
         <div class="podium-name">${escHtml(p.name)}${p.dead?' ✝':''}${tbCell}</div>
         <div class="podium-score">${sd}</div>
       </div>`;
-    }).join('')+(hasTie1?'<p style="font-size:.75rem;color:var(--text-dim);margin-top:.5rem;text-align:center;">* Tied scores broken by card draw (normal &gt; wizard/jester; ♠&gt;♥&gt;♣&gt;♦)</p>':'');
+    }).join('');
     const isHost=myIndex===0;
     document.getElementById('s1-host-btns').style.display=isHost?'flex':'none';
     document.getElementById('s1-waiting-msg').style.display=isHost?'none':'block';
@@ -1149,11 +1149,7 @@ function handleStage2Modals(state){
         ${isWinner?'<span style="font-size:.75rem;color:var(--gold);letter-spacing:.08em;">DEALER</span>':''}
       </div>`;
     }).join('');
-    // Explain tiebreaker rules briefly
-    const explanation = `<div style="font-size:.8rem;color:var(--text-dim);margin-top:.75rem;padding:.5rem;border:1px solid var(--border);border-radius:6px;line-height:1.5;">
-      <strong style="color:var(--text-mid);">Ranking:</strong> Normal cards beat Wizards & Jesters. Among normals: highest value wins; ties broken by suit (♠&gt;♥&gt;♣&gt;♦). Among Wizards/Jesters: suit order.
-    </div>`;
-    document.getElementById('s2-tiebreaker-cards').innerHTML=cardRows+explanation;
+    document.getElementById('s2-tiebreaker-cards').innerHTML=cardRows;
     const isHost=myIndex===0;
     document.getElementById('s2-tiebreaker-continue').style.display=isHost&&cards.length>0?'block':'none';
     document.getElementById('s2-tiebreaker-waiting').style.display=!isHost?'block':'none';
@@ -1260,13 +1256,7 @@ function openFinalEndModal(state){
         <td style="color:var(--gold);">${r.title?escHtml(r.title):''}</td>
       </tr>`;
     }).join('')}</tbody>`;
-  // If there was a tiebreaker, add explanation note
-  if(hasTiebreaker){
-    const note=document.createElement('p');
-    note.style.cssText='font-size:.8rem;color:var(--text-dim);margin-top:.5rem;text-align:center;';
-    note.textContent='* Tied scores were broken by card draw — highest card wins (normal > wizard/jester; suit: ♠>♥>♣>♦)';
-    document.getElementById('final-scores-table').after(note);
-  }
+
   openModal('final-end-modal');
 }
 
@@ -1309,8 +1299,7 @@ function renderFlippedCard(state){
   if(!el)return;
   const card=state.stage===2?state.s2TrumpCard:state.trumpCard;
   if(!card){el.innerHTML='';return;}
-  // Scale to 70% — tall enough to span trump suit + super trump + toggle lines
-  const sc=0.7, w=Math.round(82*sc), h=Math.round(118*sc);
+  const sc=0.8, w=Math.round(82*sc), h=Math.round(118*sc);
   el.innerHTML=`<div style="width:${w}px;height:${h}px;overflow:hidden;flex-shrink:0;">
     <div style="transform:scale(${sc});transform-origin:top left;display:inline-block;">${renderCardHTML(card,null,false,false,null,false)}</div>
   </div>`;
