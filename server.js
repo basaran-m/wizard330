@@ -448,7 +448,7 @@ function startStage2(room) {
     room.state = 's2_waiting_trump';
     room.s2CurrentPlayerIndex = room.s2DealerIndex;
   } else {
-    if (trumpValue !== null) addEvent(room, `Trump value: ${trumpValue}`, 'event');
+    if (trumpValue !== null) addEvent(room, `Trump value: ${valueLabel(trumpValue)}`, 'event');
     else addEvent(room, 'No trump value this round', 'event');
     startS2Bidding(room);
   }
@@ -537,6 +537,10 @@ function endS2Round(room) {
   room.finalRankingWithTitles = ranked;
   room.state = 'final_end';
   broadcast(room);
+}
+
+function valueLabel(v) {
+  return { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }[v] || String(v);
 }
 
 function cardDisplayName(card) {
@@ -977,7 +981,7 @@ io.on('connection', (socket) => {
     if (room.players.findIndex(p => p.id === socket.id) !== room.s2DealerIndex) return;
     if (!Number.isInteger(value) || value < 2 || value > 14) return;
     room.s2TrumpValue = value;
-    addEvent(room, `Trump value set to ${value} by ${room.players[room.s2DealerIndex].name}`, 'event');
+    addEvent(room, `Trump value set to ${valueLabel(value)} by ${room.players[room.s2DealerIndex].name}`, 'event');
     startS2Bidding(room);
     broadcast(room);
   });
