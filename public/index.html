@@ -240,6 +240,7 @@ input:focus{border-color:var(--gold-dim);}
     <div id="tab-create" class="tab-content active">
       <div class="field"><label>Your Name</label><input id="create-name" type="text" placeholder="Enter your name" maxlength="20"/></div>
       <button class="btn" onclick="createRoom()">Create Room</button>
+      <button class="btn" onclick="createTestRoom()" style="margin-top:6px;opacity:.7;font-size:.8rem">🧪 Create Toggle Test Room</button>
       <div class="error-msg" id="create-error"></div>
     </div>
     <div id="tab-join" class="tab-content">
@@ -573,6 +574,11 @@ function createRoom(){
   const name=document.getElementById('create-name').value.trim();
   if(!name)return setErr('create-error','Please enter your name');
   socket.emit('create_room',{name});
+}
+function createTestRoom(){
+  const name=document.getElementById('create-name').value.trim();
+  if(!name)return setErr('create-error','Please enter your name');
+  socket.emit('create_room',{name,testMode:true});
 }
 function joinRoom(){
   const name=document.getElementById('join-name').value.trim();
