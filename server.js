@@ -667,13 +667,64 @@ function cardDisplayName(card) {
   return `${val}${suit}`;
 }
 
+// ── Toggle test deck ─────────────────────────────────────────────────────────
+// Builds a predetermined gameDeck for 2 players / 15 rounds such that:
+//   Round 1:  Jester flipped  (rank 1  == round 1  → toggle ON)
+//   Rounds 2–14: rank ≠ round (toggle stays ON)
+//   Round 15: Wizard flipped  (rank 15 == round 15 → toggle OFF)
+// dealRound() picks the trump card as gameDeck[round*n] (first card after hands),
+// so we pre-slot the forced trump at that position in the deck.
+function buildToggleTestDeck(numPlayers, numRounds) {
+  const SUITS = ['spades','hearts','clubs','diamonds'];
+  const FORCED_TRUMP = {
+    1:  { type:'jester', value:null, suit:'hex' },
+    2:  { type:'normal', value:5,    suit:'spades' },
+    3:  { type:'normal', value:7,    suit:'hearts' },
+    4:  { type:'normal', value:9,    suit:'clubs' },
+    5:  { type:'normal', value:3,    suit:'diamonds' },
+    6:  { type:'normal', value:11,   suit:'spades' },
+    7:  { type:'normal', value:13,   suit:'hearts' },
+    8:  { type:'normal', value:2,    suit:'clubs' },
+    9:  { type:'normal', value:4,    suit:'diamonds' },
+    10: { type:'normal', value:6,    suit:'spades' },
+    11: { type:'normal', value:8,    suit:'hearts' },
+    12: { type:'normal', value:10,   suit:'clubs' },
+    13: { type:'normal', value:14,   suit:'diamonds' },
+    14: { type:'normal', value:12,   suit:'spades' },
+    15: { type:'wizard', value:null, suit:'star' },
+  };
+
+  // Build pool of filler cards (double deck minus all forced trumps)
+  const { createDoubleDeck, shuffle } = require('./gameLogic.js');
+  const forcedSet = new Set(Object.values(FORCED_TRUMP).map(c => c.type+'-'+c.suit+'-'+c.value));
+  const pool = shuffle(createDoubleDeck().filter(c => {
+    const key = c.type+'-'+c.suit+'-'+c.value;
+    return !forcedSet.has(key);
+  }));
+
+  // Slot cards: for each round, place (round * numPlayers) filler cards then the forced trump
+  const gameDeck = [];
+  let poolIdx = 0;
+  for (let r = 1; r <= numRounds; r++) {
+    const handCards = r * numPlayers;
+    for (let i = 0; i < handCards; i++) gameDeck.push(pool[poolIdx++]);
+    if (r < numRounds) gameDeck.push({ ...FORCED_TRUMP[r] }); // trump card slot
+  }
+
+  // remainder: forced trump for last round + rest of pool
+  const remainder = [{ ...FORCED_TRUMP[numRounds] }, ...pool.slice(poolIdx)];
+  return { gameDeck, remainder };
+}
+
 io.on('connection', (socket) => {
 
-  socket.on('create_room', ({ name }) => {
-    const code = Math.random().toString(36).substring(2, 7).toUpperCase();
+  socket.on('create_room', ({ name, testMode }) => {
+    const code = testMode ? 'TEST1' : Math.random().toString(36).substring(2, 7).toUpperCase();
+    if (rooms[code]) { socket.emit('error', 'Test room already active, try again shortly'); return; }
     const room = createRoom(code);
     rooms[code] = room;
     room.hostId = socket.id;
+    room.testMode = !!testMode;
     room.players.push({ id: socket.id, name, score: 0, dead: false, reviveCount: 0, deathCount: 0 });
     socket.join(code);
     socket.roomCode = code;
@@ -687,6 +738,7 @@ io.on('connection', (socket) => {
     if (room.state !== 'lobby') return socket.emit('error', 'Game already started');
     if (room.players.length >= 8) return socket.emit('error', 'Room full (max 8)');
     room.players.push({ id: socket.id, name, score: 0, dead: false, reviveCount: 0, deathCount: 0 });
+    room.testMode = room.testMode || (code.toUpperCase() === 'TEST1');
     socket.join(code.toUpperCase());
     socket.roomCode = code.toUpperCase();
     broadcast(room);
@@ -715,7 +767,8 @@ io.on('connection', (socket) => {
     if (!room || room.state !== 'seating') return;
     if (socket.id !== room.hostId) return;
     initStats(room);
-    const { gameDeck, remainder } = buildGameDeck(room.players.length, room.numRounds);
+    const deckFn = room.testMode ? buildToggleTestDeck : buildGameDeck;
+    const { gameDeck, remainder } = deckFn(room.players.length, room.numRounds);
     room.gameDeck = gameDeck;
     room.remainder = remainder;
     room.totalWizards = 0;
