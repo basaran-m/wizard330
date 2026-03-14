@@ -838,7 +838,7 @@ function renderTable(state){
     plate.innerHTML=`<div class="np-name">${escHtml(p.name)}${state.target===i?' 🎯':''}${p.dead?' 💀':p.reviveCount?' 🌙':''}</div>
       <div class="np-score">${scoreDisplay}</div>
       ${bid!==undefined?`<div class="np-bid">${bid} bid / ${tricks} won</div>`:''}
-      ${myQueue.length>0?`<div class="np-queue">Queue: ${myQueue.length}</div>`:''}`;
+      ${myQueue.length>0?`<div class="np-queue">🔒 ${cardDisplayName(myQueue[0])}</div>`:''}`;
     container.appendChild(plate);
   });
 
