@@ -1021,6 +1021,7 @@ io.on('connection', (socket) => {
     room.stats[myIndex].queues++;
     room.dishonorablePending = null;
     room.currentDishonorablePlayer = null;
+    room.justQueued[myIndex] = true;  // suppress forced queue play for the immediate lead
     addEvent(room, `${room.players[myIndex].name} queued ${cardDisplayName(card)}`, 'queue');
 
     const winnerIndex = room.lastTrickWinner;
