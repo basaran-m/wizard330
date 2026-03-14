@@ -135,6 +135,7 @@ input:focus{border-color:var(--gold-dim);}
 .np-name{font-size:.85rem;color:var(--text-mid);max-width:90px;overflow:hidden;text-overflow:ellipsis;}
 .np-score{font-size:.8rem;color:var(--gold);font-weight:600;}
 .np-bid{font-size:.72rem;color:var(--text-dim);}
+.np-queue{font-size:.68rem;color:#b08020;background:rgba(180,130,0,.15);border:1px solid #b08020;border-radius:3px;padding:1px 4px;margin-top:2px;display:inline-block;}
 .nameplate.is-dead .np-name,.nameplate.is-dead .np-score{color:var(--dead-color);}
 .np-queue{font-size:.68rem;color:var(--jester-color);}
 
@@ -335,6 +336,14 @@ input:focus{border-color:var(--gold-dim);}
         <div class="bid-chips" id="s2-bid-chips"></div>
         <div class="bid-sum-display" id="s2-bid-sum-display"></div>
       </div>
+      <div class="bid-panel" id="s2-adjust-panel" style="display:none;">
+        <div class="bid-panel-title">Adjust Your Bid</div>
+        <div class="bid-panel-info" id="s2-adjust-msg"></div>
+        <div id="s2-adjust-bid-row" style="display:none;">Your current bid: <strong id="s2-adjust-current"></strong>
+          <div id="s2-adjust-btns" style="display:flex;gap:1rem;margin-top:.5rem;justify-content:center;"></div>
+        </div>
+        <p id="s2-adjust-waiting" style="color:var(--text-dim);font-style:italic;display:none;">Waiting for dealer to adjust bid...</p>
+      </div>
       <div class="bid-panel" id="s2-trump-value-panel" style="display:none;">
         <div class="bid-panel-title">Choose Trump Value</div>
         <div class="bid-panel-info">A Jester was flipped — choose a trump value.</div>
@@ -501,18 +510,7 @@ input:focus{border-color:var(--gold-dim);}
 </div>
 
 <!-- Stage 2 Dealer Adjust -->
-<div class="modal-overlay" id="s2-adjust-modal">
-  <div class="modal" style="max-width:380px;">
-    <h2 style="color:var(--gold);">Adjust Your Bid</h2>
-    <p id="s2-adjust-msg" style="color:var(--text-mid);margin-bottom:1rem;"></p>
-    <p id="s2-adjust-bid-row">Your current bid: <strong id="s2-adjust-current"></strong></p>
-    <div style="display:flex;gap:1rem;margin-top:1rem;" id="s2-adjust-btns">
-      <button class="btn" onclick="s2AdjustBid(-1)">− Decrease</button>
-      <button class="btn" onclick="s2AdjustBid(1)">+ Increase</button>
-    </div>
-    <p id="s2-adjust-waiting" style="color:var(--text-dim);font-style:italic;display:none;">Waiting for dealer to adjust bid...</p>
-  </div>
-</div>
+
 
 
 <!-- Stage 2 Bidding -->
@@ -914,7 +912,8 @@ function renderHand(state){
     } else {
       clickable=valid;
     }
-    return renderCardHTML(card,null,!clickable,clickable,i,true,'playCard',isQueueCard&&forcedIsPlayable);
+    const shouldDisable=!clickable;
+    return renderCardHTML(card,null,shouldDisable,clickable,i,true,'playCard',isQueueCard&&forcedIsPlayable);
   }).join('');
 }
 
@@ -1059,6 +1058,14 @@ function cardLabel(card){
 }
 function cardsMatch(a,b){return a&&b&&a.type===b.type&&a.suit===b.suit&&a.value===b.value;}
 function capitalize(s){return s?s[0].toUpperCase()+s.slice(1):'';}
+function cardDisplayName(c){
+  if(!c)return'?';
+  if(c.type==='wizard'){const v={star:'*',grape:'O',bee:'B',seahorse:'C'}[c.suit]||c.suit;return'Wizard '+v;}
+  if(c.type==='jester'){const v={hex:'X',knight:'N',atlas:'A',dortmund:'D'}[c.suit]||c.suit;return'Jester '+v;}
+  const val={11:'J',12:'Q',13:'K',14:'A'}[c.value]||c.value;
+  const suit={spades:'♠',hearts:'♥',clubs:'♣',diamonds:'♦'}[c.suit]||c.suit;
+  return val+suit;
+}
 function escHtml(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function setErr(id,msg){const el=document.getElementById(id);if(el)el.textContent=msg;}
 function showNotif(msg,type=''){
@@ -1196,10 +1203,10 @@ function handleStage2Modals(state){
       document.getElementById('s2-adjust-btns').style.display='none';
     }
     document.getElementById('s2-adjust-waiting').style.display='none';
-    openModal('s2-adjust-modal');
+    document.getElementById('s2-adjust-panel').style.display='block';
     return;
   }
-  closeModal('s2-adjust-modal');
+  document.getElementById('s2-adjust-panel').style.display='none';
 
   // Final end
   if(state.state==='final_end'){
