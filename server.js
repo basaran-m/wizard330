@@ -700,7 +700,7 @@ function buildToggleTestDeck3() {
   // Build filler pool — double deck minus all special cards
   const { createDoubleDeck, shuffle } = require('./gameLogic.js');
   const special = new Set([
-    'normal-hearts-7','normal-clubs-7','normal-clubs-9',
+    'normal-hearts-7','normal-clubs-7','normal-diamonds-7','normal-clubs-9',
     'normal-spades-11','normal-diamonds-5',
     'jester-hex-null',
   ]);
@@ -722,15 +722,14 @@ function buildToggleTestDeck3() {
   for (let i = 0; i < 6; i++) gameDeck.push(filler());
   gameDeck.push({ ...trumps[2] }); // position 10 = trump
 
-  // Round 3: 9 hand cards — P0 gets 7♥ (pos 0), P1 gets 7♣ (pos 1)
-  gameDeck.push(nrm(7,'hearts'));  // pos 0 → P0
-  gameDeck.push(nrm(7,'clubs'));   // pos 1 → P1
-  for (let i = 0; i < 7; i++) gameDeck.push(filler()); // pos 2-8
-  gameDeck.push({ ...trumps[3] }); // pos 9 = trump (7♥ — but wait, P0 already has it)
-  // Actually trump card must differ from hand cards in value/suit combo
-  // 7♥ as trump AND in P0's hand is fine — duplicate cards are allowed
-  // Trump card (super trump) = 7♥. P0 also holds 7♥ → P0 can play the super trump
-  // P1 holds 7♣ → after P0 plays 7♥ (cycles to 7♣), P1 can play the new super trump
+  // Round 3: 9 hand cards — cycling trick test
+  // Super trump = 7♥. P0 gets 7♥, P1 gets 7♣, P2 gets 7♦
+  // Play order: P0 plays 7♥ → cycles to 7♣ → P1 plays 7♣ → cycles to 7♦ → P2 plays 7♦ → wins
+  gameDeck.push(nrm(7,'hearts'));    // pos 0 → P0
+  gameDeck.push(nrm(7,'clubs'));     // pos 1 → P1
+  gameDeck.push(nrm(7,'diamonds')); // pos 2 → P2
+  for (let i = 0; i < 6; i++) gameDeck.push(filler()); // pos 3-8
+  gameDeck.push({ ...trumps[3] }); // pos 9 = trump = 7♥ (super trump)
 
   // Round 4: 12 hand cards + trump
   for (let i = 0; i < 12; i++) gameDeck.push(filler());
