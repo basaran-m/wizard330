@@ -65,6 +65,21 @@ function sortHand(hand) {
   });
 }
 
+function sortHandByValue(hand) {
+  return [...hand].sort((a, b) => {
+    if (a.type === 'jester' && b.type !== 'jester') return -1;
+    if (a.type !== 'jester' && b.type === 'jester') return 1;
+    if (a.type === 'wizard' && b.type !== 'wizard') return 1;
+    if (a.type !== 'wizard' && b.type === 'wizard') return -1;
+    if (a.type === 'normal' && b.type === 'normal') {
+      const vd = a.value - b.value;
+      if (vd !== 0) return vd;
+      return SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit);
+    }
+    return suitRank(a) - suitRank(b);
+  });
+}
+
 function buildGameDeck(numPlayers, numRounds) {
   const full = shuffle(createDoubleDeck());
   const needed = numPlayers * numRounds;
@@ -287,7 +302,7 @@ function dealStage2(numPlayers, n) {
   const deck = shuffle(createStandardDeck());
   const hands = {};
   for (let i = 0; i < numPlayers; i++) {
-    hands[i] = sortHand(deck.slice(i * n, (i + 1) * n));
+    hands[i] = sortHandByValue(deck.slice(i * n, (i + 1) * n));
   }
   const trumpCard = deck[numPlayers * n]; // first remaining card
   let trumpValue = null;
@@ -409,7 +424,7 @@ module.exports = {
   determineTrickWinner, currentTrickWinner, effectiveLedSuit,
   calculateScore, isValidPlay, isDishonorableSteal, checkTensoring,
   nextSuperTrumpSuit, getTrumpCards,
-  selectTarget, checkToggle, sortHand, cardsMatch, cardRank,
+  selectTarget, checkToggle, sortHand, sortHandByValue, cardsMatch, cardRank,
   shuffle, compareCards, suitRank,
   SUITS, WIZARD_SUITS, JESTER_SUITS,
   // Stage 2
