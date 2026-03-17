@@ -131,9 +131,13 @@ function currentTrickWinner(plays, trumpSuit, superTrump) {
   if (plays.length === 0) return null;
   const { suit: ledSuit } = effectiveLedSuit(plays);
 
-  // Super trump beats everything
-  const stPlay = plays.find(p => superTrump && cardsMatch(p.card, superTrump));
-  if (stPlay) return stPlay;
+  // Super trump beats everything — check each card against the super trump active when it was played
+  // If multiple super trumps played (cycling), last one wins
+  const stPlays = plays.filter(p => {
+    const st = p.superTrumpAtPlay !== undefined ? p.superTrumpAtPlay : superTrump;
+    return st && cardsMatch(p.card, st);
+  });
+  if (stPlays.length > 0) return stPlays[stPlays.length - 1];
 
   // First wizard wins
   const wizPlays = plays.filter(p => p.card.type === 'wizard');

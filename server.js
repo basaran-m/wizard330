@@ -179,6 +179,9 @@ function broadcast(room) {
 function nextPlayer(room, idx) {
   return (idx + 1) % room.players.length;
 }
+function prevPlayer(room, idx) {
+  return (idx - 1 + room.players.length) % room.players.length;
+}
 
 function getSuitRank(card) {
   if (card.type === 'normal') return SUITS.indexOf(card.suit);
@@ -535,11 +538,11 @@ function startStage2(room) {
 function startS2Play(room) {
   const n = room.players.length;
   const total = Object.values(room.s2Bids).reduce((s, b) => s + b, 0);
-  // Under: dealer leads. Over: player to dealer's left leads (dealer plays 2nd)
+  // Under: dealer leads. Over: player to dealer's right leads (counter-clockwise from dealer)
   if (total < room.s2N) {
     room.s2CurrentPlayerIndex = room.s2DealerIndex;
   } else {
-    room.s2CurrentPlayerIndex = nextPlayer(room, room.s2DealerIndex);
+    room.s2CurrentPlayerIndex = prevPlayer(room, room.s2DealerIndex);
   }
   room.s2TrickLeaderIndex = room.s2CurrentPlayerIndex;
   room.s2CurrentTrick = [];
@@ -906,8 +909,9 @@ io.on('connection', (socket) => {
     }
     if (room.superTrump && cardsMatch(card, room.superTrump)) room.stats[myIndex].superTrumps++;
 
-    // Check dishonorable steal BEFORE adding to trick
-    room.currentTrick.push({ playerIndex: myIndex, card });
+    // Store the active super trump at the moment this card is played
+    const superTrumpAtPlay = room.superTrump ? { ...room.superTrump } : null;
+    room.currentTrick.push({ playerIndex: myIndex, card, superTrumpAtPlay });
 
     const effectiveTrump = room.trumpSuit === 'dealer_choice' ? null : room.trumpSuit;
     const isDishonorable = isDishonorableSteal(card, room.currentTrick, effectiveTrump, room.superTrump);
@@ -995,6 +999,7 @@ io.on('connection', (socket) => {
           room.lastDishonorableSteal = null;
           room.lastDishonorableNeedsQueue = false;
           room.lastTensoring = null;
+          room.currentDishonorablePlayer = null;
           room.currentPlayerIndex = winnerIndex;
           room.state = 'playing';
           broadcast(room);
@@ -1208,13 +1213,13 @@ io.on('connection', (socket) => {
           room.s2CurrentTrick = [];
           room.s2CurrentTrickPlayed = new Set();
           room.s2CurrentPlayerIndex = winnerIndex;
-          room.s2TrickLeaderIndex = winnerIndex;
+          room.s2TrickLeaderIndex = winnerIndex;  // winner leads next trick, play goes counter-clockwise
           room.state = 's2_playing';
           broadcast(room);
         }, 2500);
       }
     } else {
-      room.s2CurrentPlayerIndex = nextPlayer(room, myIndex);
+      room.s2CurrentPlayerIndex = prevPlayer(room, myIndex);
       room.state = 's2_playing';
       broadcast(room);
     }
