@@ -82,17 +82,17 @@ input:focus{border-color:var(--gold-dim);}
 .side-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;overflow-y:auto;max-height:calc(100vh - 100px);font-size:1rem;}
 .panel-section{margin-bottom:1rem;}
 .panel-title{font-family:'Cinzel Decorative',serif;font-size:.8rem;color:var(--gold-dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.6rem;padding-bottom:.3rem;border-bottom:1px solid var(--border);}
-.score-row{display:flex;justify-content:space-between;align-items:center;padding:.5rem .3rem;border-bottom:1px solid rgba(46,46,74,.5);font-size:1rem;}
+.score-row{display:grid;grid-template-columns:1fr auto;align-items:center;padding:.5rem .3rem;border-bottom:1px solid rgba(46,46,74,.5);font-size:1rem;}
 .score-row.active-turn{background:rgba(201,168,76,.1);border-radius:4px;}
 .score-row.is-dead .p-name,.score-row.is-dead .p-score{color:var(--dead-color);}
 .p-name{color:var(--text-mid);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.p-score{color:var(--gold);font-weight:600;}
+.p-score{color:var(--gold);font-weight:600;text-align:right;min-width:40px;}
 .turn-arrow{color:var(--gold);margin-right:4px;animation:pulse 1s ease-in-out infinite;}
-.bid-row{display:flex;justify-content:space-between;padding:.45rem .3rem;border-bottom:1px solid rgba(46,46,74,.4);font-size:.95rem;}
+.bid-row{display:grid;grid-template-columns:1fr auto auto;gap:0 8px;padding:.45rem .3rem;border-bottom:1px solid rgba(46,46,74,.4);font-size:.95rem;}
 .bid-row.active-turn{background:rgba(201,168,76,.1);border-radius:4px;}
 .bid-row .p-name{color:var(--text-mid);}
-.bid-val{color:var(--gold);min-width:22px;text-align:center;}
-.tricks-val{color:var(--green);min-width:22px;text-align:center;}
+.bid-val{color:var(--gold);min-width:26px;text-align:right;}
+.tricks-val{color:var(--green);min-width:26px;text-align:right;}
 .toggle-indicator{padding:.25rem .7rem;border-radius:999px;font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;border:1px solid;display:inline-block;margin-top:.3rem;}
 .toggle-on{border-color:var(--super-trump);color:var(--super-trump);background:rgba(0,229,255,.08);}
 .toggle-off{border-color:var(--border);color:var(--text-dim);}
@@ -128,7 +128,9 @@ input:focus{border-color:var(--gold-dim);}
 /* TABLE */
 .table-container{position:relative;width:100%;max-width:600px;height:400px;}
 .table-oval{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:260px;height:150px;border:2px solid var(--border);border-radius:50%;background:rgba(18,18,26,.8);}
-.table-trick-cards{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-wrap:wrap;gap:5px;justify-content:center;align-items:center;max-width:240px;}
+.table-trick-cards{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;}
+.trick-play{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;}
+.led-badge{font-size:.6rem;background:#3C3489;color:#fff;padding:1px 5px;border-radius:3px;letter-spacing:.05em;white-space:nowrap;}
 .nameplate{position:absolute;transform:translate(-50%,-50%);background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:.35rem .7rem;text-align:center;min-width:85px;transition:all .25s;white-space:nowrap;}
 .nameplate.active-turn{border-color:var(--gold);box-shadow:0 0 16px rgba(201,168,76,.5);animation:glow 1.2s ease-in-out infinite;}
 .nameplate.is-dead{border-color:var(--dead-color);opacity:.8;}
@@ -844,7 +846,21 @@ function renderTable(state){
 
   const trickArea=document.getElementById('table-trick-cards');
   if(!state.currentTrick||state.currentTrick.length===0){trickArea.innerHTML='';}
-  else{trickArea.innerHTML=state.currentTrick.map(play=>renderCardHTML(play.card,null,false,false,null,false)).join('');}
+  else{
+    const trickLeader=state.trickLeaderIndex;
+    trickArea.innerHTML=state.currentTrick.map(play=>{
+      const slot=(play.playerIndex-myIndex+n)%n;
+      const angle=getAngle(slot);
+      // Position card 35% of the way from center toward player nameplate
+      const px=cx+rx*0.35*Math.cos(angle);
+      const py=(slot===0)?(H-28-ry*0.35):(cy+ry*0.35*Math.sin(angle));
+      const isLed=play.playerIndex===trickLeader;
+      return `<div class="trick-play" style="left:${px}px;top:${py}px;">
+        ${isLed?'<span class="led-badge">led</span>':''}
+        ${renderCardHTML(play.card,null,false,false,null,false)}
+      </div>`;
+    }).join('');
+  }
 }
 
 function renderStatus(state){
@@ -1406,8 +1422,32 @@ function renderS2Table(state){
     const trick=state.s2CurrentTrick||[];
     if(trick.length===0){trickArea.innerHTML='';}
     else{
-      const n=state.players.length;
-      trickArea.innerHTML=trick.map(p=>renderCardHTML(p.card,null,false,false,null,false)).join('');
+      const s2n=state.players.length;
+      const s2Container=document.getElementById('table-container');
+      const s2W=s2Container.offsetWidth||600, s2H=s2Container.offsetHeight||400;
+      const s2cx=s2W/2, s2cy=s2H/2;
+      const s2rx=s2W/2-58, s2ry=s2H/2-42;
+      function s2GetAngle(slot){
+        if(slot===0)return Math.PI/2;
+        const numOthers=s2n-1;
+        if(numOthers===1)return -Math.PI/2;
+        const totalSpan=5*Math.PI/3;
+        const startA=-Math.PI/2-totalSpan/2;
+        const t=(slot-1)/Math.max(numOthers-1,1);
+        return startA+t*totalSpan;
+      }
+      const s2Leader=state.s2TrickLeaderIndex;
+      trickArea.innerHTML=trick.map(p=>{
+        const slot=(p.playerIndex-myIndex+s2n)%s2n;
+        const angle=s2GetAngle(slot);
+        const px=s2cx+s2rx*0.35*Math.cos(angle);
+        const py=(slot===0)?(s2H-28-s2ry*0.35):(s2cy+s2ry*0.35*Math.sin(angle));
+        const isLed=p.playerIndex===s2Leader;
+        return `<div class="trick-play" style="left:${px}px;top:${py}px;">
+          ${isLed?'<span class="led-badge">led</span>':''}
+          ${renderCardHTML(p.card,null,false,false,null,false)}
+        </div>`;
+      }).join('');
     }
   }
 
