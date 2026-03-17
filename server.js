@@ -785,7 +785,7 @@ io.on('connection', (socket) => {
   socket.on('start_game', () => {
     const room = rooms[socket.roomCode];
     if (!room) return;
-    if (room.players.findIndex(p => p.id === socket.id) !== 0) return;
+    if (socket.id !== room.hostId) return;
     if (room.players.length < 2) return socket.emit('error', 'Need at least 2 players');
     if (!room.numRounds) room.numRounds = Math.floor(120 / room.players.length);
     doSeating(room);
