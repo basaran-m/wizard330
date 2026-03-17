@@ -891,6 +891,7 @@ function renderStatus(state){
       html=`<span class="status-main">Waiting for <strong>${escHtml(stealer?.name)}</strong> to queue a card</span>`;
   }
   area.innerHTML=html;
+  area.style.display=html?'flex':'none';
 }
 
 function renderBidPanel(state){
@@ -1370,6 +1371,7 @@ function renderS2Status(state){
       html=`<span class="status-main">Waiting for <strong>${escHtml(dealer?.name)}</strong> to adjust bid</span>`;
   }
   area.innerHTML=html;
+  area.style.display=html?'flex':'none';
 }
 
 function renderS2Table(state){
