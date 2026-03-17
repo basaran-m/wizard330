@@ -827,7 +827,9 @@ function renderTable(state){
     if(slot===0)return Math.PI/2;
     const numOthers=n-1;
     if(numOthers===1)return -Math.PI/2;
-    const totalSpan=5*Math.PI/3;
+    // Span shrinks for fewer players so no one ends up near the bottom
+    // 2 others=π (180°), 3=4π/3 (240°), 4+=5π/3 (300°)
+    const totalSpan=numOthers===2?Math.PI:numOthers===3?4*Math.PI/3:5*Math.PI/3;
     const startA=-Math.PI/2-totalSpan/2;
     const t=(slot-1)/Math.max(numOthers-1,1);
     return startA+t*totalSpan;
@@ -1448,7 +1450,7 @@ function renderS2Table(state){
         if(slot===0)return Math.PI/2;
         const numOthers=s2n-1;
         if(numOthers===1)return -Math.PI/2;
-        const totalSpan=5*Math.PI/3;
+        const totalSpan=numOthers===2?Math.PI:numOthers===3?4*Math.PI/3:5*Math.PI/3;
         const startA=-Math.PI/2-totalSpan/2;
         const t=(slot-1)/Math.max(numOthers-1,1);
         return startA+t*totalSpan;
