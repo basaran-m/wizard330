@@ -405,7 +405,7 @@ function rankFinalScores(players) {
 }
 
 module.exports = {
-  buildGameDeck, drawSeatingCards, dealRound,
+  buildGameDeck, drawSeatingCards, dealRound, createDoubleDeck,
   determineTrickWinner, currentTrickWinner, effectiveLedSuit,
   calculateScore, isValidPlay, isDishonorableSteal, checkTensoring,
   nextSuperTrumpSuit, getTrumpCards,

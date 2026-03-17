@@ -3,7 +3,7 @@ const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
 const {
-  buildGameDeck, drawSeatingCards, dealRound,
+  buildGameDeck, drawSeatingCards, dealRound, createDoubleDeck,
   determineTrickWinner, currentTrickWinner, effectiveLedSuit,
   calculateScore, isValidPlay, isDishonorableSteal, checkTensoring,
   nextSuperTrumpSuit, selectTarget, checkToggle,
@@ -793,8 +793,9 @@ io.on('connection', (socket) => {
 
   socket.on('confirm_seating', () => {
     const room = rooms[socket.roomCode];
+    console.log(`[SEATING] socketId=${socket.id} roomCode=${socket.roomCode} hostId=${room?.hostId} state=${room?.state}`);
     if (!room || room.state !== 'seating') return;
-    if (socket.id !== room.hostId) return;
+    if (socket.id !== room.hostId) { console.log(`[SEATING] BLOCKED: not host`); return; }
     initStats(room);
     let gameDeck, remainder;
     if (room.testMode) {
