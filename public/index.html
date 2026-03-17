@@ -127,7 +127,7 @@ input:focus{border-color:var(--gold-dim);}
 
 /* TABLE */
 .table-container{position:relative;width:100%;max-width:600px;height:400px;}
-.table-oval{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:260px;height:150px;border:2px solid var(--border);border-radius:50%;background:rgba(18,18,26,.8);}
+.table-oval{position:absolute;transform:translate(-50%,-50%);width:260px;height:150px;border:2px solid var(--border);border-radius:50%;background:rgba(18,18,26,.8);}
 .table-trick-cards{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;}
 .trick-play{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;}
 .led-badge{font-size:.6rem;background:#3C3489;color:#fff;padding:1px 5px;border-radius:3px;letter-spacing:.05em;white-space:nowrap;}
@@ -815,8 +815,13 @@ function renderTable(state){
   const n=state.players.length;
   container.querySelectorAll('.nameplate').forEach(e=>e.remove());
   const W=container.offsetWidth||600, H=container.offsetHeight||400;
-  const cx=W/2, cy=H/2;
-  const rx=W/2-58, ry=H/2-42;
+  const oval=container.querySelector('.table-oval');
+  const cx=W/2;
+  const bottomY=H-28; // bottom nameplate fixed position
+  const topMargin=28; // top nameplate margin
+  const cy=(bottomY+topMargin)/2; // center between top and bottom nameplates
+  const rx=W/2-58, ry=(bottomY-topMargin)/2-10;
+  if(oval){oval.style.left=cx+'px';oval.style.top=cy+'px';}
 
   function getAngle(slot){
     if(slot===0)return Math.PI/2;
@@ -839,7 +844,7 @@ function renderTable(state){
     const slot=(i-myIndex+n)%n;
     const angle=getAngle(slot);
     let x=cx+rx*Math.cos(angle), y=cy+ry*Math.sin(angle);
-    if(slot===0){x=cx;y=H-28;}
+    if(slot===0){x=cx;y=bottomY;}
     const plate=document.createElement('div');
     plate.className=`nameplate${isActive?' active-turn':''}${p.dead?' is-dead':''}`;
     plate.style.left=x+'px'; plate.style.top=y+'px';
@@ -1372,8 +1377,12 @@ function renderS2Table(state){
   s2Container.querySelectorAll('.nameplate').forEach(e=>e.remove());
   const s2n=state.players.length;
   const s2W=s2Container.offsetWidth||600, s2H=s2Container.offsetHeight||400;
-  const s2cx=s2W/2, s2cy=s2H/2;
-  const s2rx=s2W/2-58, s2ry=s2H/2-42;
+  const s2oval=s2Container.querySelector('.table-oval');
+  const s2cx=s2W/2;
+  const s2bottomY=s2H-28, s2topMargin=28;
+  const s2cy=(s2bottomY+s2topMargin)/2;
+  const s2rx=s2W/2-58, s2ry=(s2bottomY-s2topMargin)/2-10;
+  if(s2oval){s2oval.style.left=s2cx+'px';s2oval.style.top=s2cy+'px';}
   function s2GetAngle(slot){
     if(slot===0)return Math.PI/2;
     const numOthers=s2n-1;
@@ -1393,7 +1402,7 @@ function renderS2Table(state){
     const slot=(i-myIndex+s2n)%s2n;
     const angle=s2GetAngle(slot);
     let x=s2cx+s2rx*Math.cos(angle), y=s2cy+s2ry*Math.sin(angle);
-    if(slot===0){x=s2cx;y=s2H-28;}
+    if(slot===0){x=s2cx;y=s2bottomY;}
     const plate=document.createElement('div');
     plate.className=`nameplate${isActive?' active-turn':''}${isBidActive?' active-turn':''}`;
     plate.style.left=x+'px'; plate.style.top=y+'px';
@@ -1431,8 +1440,10 @@ function renderS2Table(state){
       const s2n=state.players.length;
       const s2Container=document.getElementById('table-container');
       const s2W=s2Container.offsetWidth||600, s2H=s2Container.offsetHeight||400;
-      const s2cx=s2W/2, s2cy=s2H/2;
-      const s2rx=s2W/2-58, s2ry=s2H/2-42;
+      const s2cx=s2W/2;
+      const s2bottomY2=s2H-28, s2topMargin2=28;
+      const s2cy=( s2bottomY2+s2topMargin2)/2;
+      const s2rx=s2W/2-58, s2ry=(s2bottomY2-s2topMargin2)/2-10;
       function s2GetAngle(slot){
         if(slot===0)return Math.PI/2;
         const numOthers=s2n-1;
@@ -1447,7 +1458,7 @@ function renderS2Table(state){
         const slot=(p.playerIndex-myIndex+s2n)%s2n;
         const angle=s2GetAngle(slot);
         const px=s2cx+s2rx*0.35*Math.cos(angle);
-        const py=(slot===0)?(s2H-28-s2ry*0.35):(s2cy+s2ry*0.35*Math.sin(angle));
+        const py=(slot===0)?(s2bottomY2-s2ry*0.35):(s2cy+s2ry*0.35*Math.sin(angle));
         const isLed=p.playerIndex===s2Leader;
         return `<div class="trick-play" style="left:${px}px;top:${py}px;">
           ${isLed?'<span class="led-badge">led</span>':''}
