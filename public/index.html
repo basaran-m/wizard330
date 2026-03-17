@@ -112,7 +112,7 @@ input:focus{border-color:var(--gold-dim);}
 .bid-sum-row{font-size:.9rem;color:var(--text-dim);padding:.3rem 0;text-align:right;}
 
 /* CENTER */
-.center-area{display:flex;flex-direction:column;align-items:center;gap:.2rem;}
+.center-area{display:flex;flex-direction:column;align-items:center;gap:.2rem;align-self:start;}
 .status-area{text-align:center;min-height:20px;display:flex;align-items:center;justify-content:center;}
 .status-main{font-size:.95rem;color:var(--gold-light);}
 .bid-panel{background:var(--surface);border:1px solid var(--gold-dim);border-radius:var(--radius);padding:.4rem .8rem;display:none;width:100%;max-width:460px;box-shadow:0 4px 20px rgba(0,0,0,.4);}
@@ -130,7 +130,11 @@ input:focus{border-color:var(--gold-dim);}
 .table-oval{position:absolute;transform:translate(-50%,-50%);width:340px;height:190px;border:2px solid var(--border);border-radius:50%;background:rgba(18,18,26,.8);}
 .table-trick-cards{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;}
 .trick-play{position:absolute;transform:translate(-50%,-50%);display:block;}
-.trick-play .card{width:52px;height:76px;border-radius:5px;}
+.trick-play .card{width:58px;height:83px;border-radius:5px;}
+.trick-play .card .card-value{font-size:1.2rem;}
+.trick-play .card .card-suit-icon{font-size:1.6rem;}
+.trick-play .card .card-special{font-size:.75rem;}
+.trick-play .card .card-variant{font-size:.9rem;}
 .led-badge{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:.6rem;background:#3C3489;color:#fff;padding:1px 5px;border-radius:3px;letter-spacing:.05em;white-space:nowrap;}
 .nameplate{position:absolute;transform:translate(-50%,-50%);background:var(--surface);border:1.5px solid var(--border);border-radius:8px;padding:.35rem .7rem;text-align:center;min-width:85px;transition:all .25s;white-space:nowrap;}
 .nameplate.active-turn{border-color:var(--gold);box-shadow:0 0 16px rgba(201,168,76,.5);animation:glow 1.2s ease-in-out infinite;}
