@@ -698,7 +698,7 @@ function renderSeating(state){
   const cards=state.seatingCards||[];
   table.innerHTML=cards.map((sc,i)=>`
     <div class="seating-row">
-      <span class="seating-rank">${i+1}${i===0?' 🃏':''}</span>
+      <span class="seating-rank">${i+1}</span>
       <span class="seating-name">${escHtml(sc.player)}</span>
       <span style="font-size:.9rem;">${cardLabel(sc.card)}</span>
       ${i===0?'<span style="color:var(--gold);font-size:.8rem;margin-left:.5rem;">Dealer</span>':''}
