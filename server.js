@@ -1085,6 +1085,7 @@ io.on('connection', (socket) => {
           room.lastTensoring = null;
           room.currentDishonorablePlayer = null;
           room.currentPlayerIndex = winnerIndex;
+          room.trickLeaderIndex = winnerIndex;
           room.state = 'playing';
           broadcast(room);
         }, 2500);
