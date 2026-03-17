@@ -209,10 +209,44 @@ function startRound(room) {
   room.currentRound++;
   const n = room.players.length;
   const deckToUse = room.testMode ? room.gameDeck : shuffle(room.gameDeck);
-  const { hands, trumpCard, trumpSuit, superTrump } = dealRound(
+  let { hands, trumpCard, trumpSuit, superTrump } = dealRound(
     deckToUse, room.remainder, room.currentRound, n, room.numRounds
   );
+  // In test mode, override the trump card with the forced one for this round
+  if (room.testMode) {
+    const forcedTrumps = {
+      1: { type:'jester', value:null, suit:'hex' },
+      2: { type:'normal', value:9,    suit:'clubs' },
+      3: { type:'normal', value:7,    suit:'hearts' },
+      4: { type:'normal', value:11,   suit:'spades' },
+      5: { type:'normal', value:5,    suit:'diamonds' },
+    };
+    const ft = forcedTrumps[room.currentRound];
+    if (ft) {
+      trumpCard = ft;
+      superTrump = ft;
+      if (ft.type === 'normal') trumpSuit = ft.suit;
+      else if (ft.type === 'jester') trumpSuit = null;
+      else trumpSuit = 'dealer_choice';
+    }
+  }
   room.hands = hands;
+  // In test mode round 3: ensure each player has the cycling super trump card
+  if (room.testMode && room.currentRound === 3 && n === 3) {
+    const cycleCards = [
+      { type:'normal', value:7, suit:'hearts' },   // P0 (dealer slot 0)
+      { type:'normal', value:7, suit:'clubs' },    // P1
+      { type:'normal', value:7, suit:'diamonds' }, // P2
+    ];
+    // Assign cycling cards by seating position (dealerIndex is slot 0)
+    for (let ci = 0; ci < n; ci++) {
+      const playerIdx = (room.dealerIndex + ci) % n;
+      // Add if not already in hand (avoid duplicate)
+      const already = room.hands[playerIdx].some(c =>
+        c.type === 'normal' && c.value === 7 && c.suit === cycleCards[ci].suit);
+      if (!already) room.hands[playerIdx] = sortHand([...room.hands[playerIdx], cycleCards[ci]]);
+    }
+  }
   // Inject any queued cards from previous round into new hands
   if (room.queues) {
     for (const [pi, queue] of Object.entries(room.queues)) {
@@ -711,34 +745,43 @@ function buildToggleTestDeck3() {
   let pi = 0;
   const filler = () => pool[pi++];
 
-  // Build gameDeck slot by slot
-  const gameDeck = [];
+  // gameDeck is consumed cumulatively: round R uses positions 0..(R*n-1) for hands,
+  // position R*n for trump. So all rounds share the same starting positions.
+  // Round 1 (n=3): hands=0-2, trump=3
+  // Round 2 (n=3): hands=0-5, trump=6
+  // Round 3 (n=3): hands=0-8, trump=9
+  // Round 4 (n=3): hands=0-11, trump=12
+  // Round 5 (n=3): hands=0-14, trump=remainder[0]
+  //
+  // For cycling trick in round 3:
+  //   P0 gets positions 0,3,6 → put 7♥ at pos 6 (only used from round 3 onward)
+  //   P1 gets positions 1,4,7 → put 7♣ at pos 7
+  //   P2 gets positions 2,5,8 → put 7♦ at pos 8
+  //   trump at pos 9 = 7♥ (super trump)
+  //
+  // For round 1 trump at pos 3: Jester(hex)
+  // For round 2 trump at pos 6... wait, pos 6 is also a hand card for round 3 (P0 gets 7♥)
+  // So trump for round 2 must be at pos 6 too — but that's 7♥.
+  // That means round 2 super trump = 7♥ as well. Fine — toggle stays ON, just an early preview.
+  // For round 4 trump at pos 12, round 5 trump from remainder.
 
-  // Round 1: 3 hand cards + trump
-  for (let i = 0; i < 3; i++) gameDeck.push(filler());
-  gameDeck.push({ ...trumps[1] }); // position 3 = trump
+  const gameDeck = new Array(15).fill(null);
 
-  // Round 2: 6 hand cards + trump
-  for (let i = 0; i < 6; i++) gameDeck.push(filler());
-  gameDeck.push({ ...trumps[2] }); // position 10 = trump
+  // Forced trump positions
+  gameDeck[3]  = { ...trumps[1] }; // round 1 trump: Jester → toggle ON
+  // round 2 trump is at pos 6 — we'll put 7♥ there (same as P0's round-3 card)
+  gameDeck[6]  = nrm(7,'hearts');  // round 2 trump = 7♥ AND P0's 3rd card in round 3
+  gameDeck[7]  = nrm(7,'clubs');   // P1's 3rd card in round 3
+  gameDeck[8]  = nrm(7,'diamonds');// P2's 3rd card in round 3
+  gameDeck[9]  = { ...trumps[3] }; // round 3 trump = 7♥ (super trump for cycling trick)
+  gameDeck[12] = { ...trumps[4] }; // round 4 trump: J♠ → toggle stays ON
 
-  // Round 3: 9 hand cards — cycling trick test
-  // Super trump = 7♥. P0 gets 7♥, P1 gets 7♣, P2 gets 7♦
-  // Play order: P0 plays 7♥ → cycles to 7♣ → P1 plays 7♣ → cycles to 7♦ → P2 plays 7♦ → wins
-  gameDeck.push(nrm(7,'hearts'));    // pos 0 → P0
-  gameDeck.push(nrm(7,'clubs'));     // pos 1 → P1
-  gameDeck.push(nrm(7,'diamonds')); // pos 2 → P2
-  for (let i = 0; i < 6; i++) gameDeck.push(filler()); // pos 3-8
-  gameDeck.push({ ...trumps[3] }); // pos 9 = trump = 7♥ (super trump)
+  // Fill remaining positions with filler
+  for (let i = 0; i < gameDeck.length; i++) {
+    if (!gameDeck[i]) gameDeck[i] = filler();
+  }
 
-  // Round 4: 12 hand cards + trump
-  for (let i = 0; i < 12; i++) gameDeck.push(filler());
-  gameDeck.push({ ...trumps[4] });
-
-  // Round 5 (last): 15 hand cards, no trump in gameDeck
-  for (let i = 0; i < 15; i++) gameDeck.push(filler());
-
-  // Remainder: trump for last round
+  // Remainder: trump for round 5 (5♦ → toggle OFF) + rest of pool
   const remainder = [{ ...trumps[5] }, ...pool.slice(pi)];
 
   return { gameDeck, remainder };
