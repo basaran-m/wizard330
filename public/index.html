@@ -83,7 +83,7 @@ input:focus{border-color:var(--gold-dim);}
 
 /* GAME */
 #game-screen{flex-direction:column;min-height:100vh;}
-.game-header{display:flex;align-items:center;justify-content:space-between;padding:.6rem 1.2rem;background:var(--surface);border-bottom:1px solid var(--border);}
+.game-header{display:flex;align-items:center;justify-content:space-between;padding:.6rem 1.2rem;background:var(--surface);border-bottom:1px solid var(--border);position:relative;}
 .game-title{font-family:'Cinzel Decorative',serif;font-size:1rem;color:var(--gold);}
 .game-body{flex:1;display:grid;grid-template-columns:20% 1fr 20%;padding:.6rem;gap:.6rem;overflow:auto;min-height:0;background:var(--bg);}
 
@@ -307,7 +307,7 @@ body.light-mode .card.type-jester{background:linear-gradient(135deg,#fef0dc,#fdd
 <div id="game-screen" class="screen">
   <div class="game-header">
     <span class="game-title">WIZARD 330</span>
-    <span id="header-round" style="color:var(--text-mid);font-size:.95rem;margin-right:auto;margin-left:1rem;">Round —</span>
+    <span id="header-round" style="color:var(--text-mid);font-size:.95rem;position:absolute;left:50%;transform:translateX(-50%);">Round —</span>
     <button id="theme-toggle-game" onclick="toggleTheme()" style="background:none;border:1px solid var(--border);border-radius:20px;padding:3px 10px;cursor:pointer;font-size:.9rem;color:var(--text-dim);transition:all .2s;flex-shrink:0;" title="Toggle light/dark mode">🌙</button>
   </div>
   <div class="game-body">
