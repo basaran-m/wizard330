@@ -85,7 +85,7 @@ input:focus{border-color:var(--gold-dim);}
 #game-screen{flex-direction:column;min-height:100vh;}
 .game-header{display:flex;align-items:center;justify-content:space-between;padding:.6rem 1.2rem;background:var(--surface);border-bottom:1px solid var(--border);}
 .game-title{font-family:'Cinzel Decorative',serif;font-size:1rem;color:var(--gold);}
-.game-body{flex:1;display:grid;grid-template-columns:20% 1fr 20%;padding:.6rem;gap:.6rem;overflow:auto;min-height:0;}
+.game-body{flex:1;display:grid;grid-template-columns:20% 1fr 20%;padding:.6rem;gap:.6rem;overflow:auto;min-height:0;background:var(--bg);}
 
 /* SIDE PANELS */
 .side-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1rem;overflow-y:auto;max-height:calc(100vh - 100px);font-size:1rem;}
@@ -139,6 +139,7 @@ body.light-mode .trump-suit-black{color:#1a1a1a;}
 
 /* TABLE */
 .table-container{position:relative;width:100%;max-width:760px;height:480px;}
+body.light-mode .table-container{background:var(--bg);border-radius:var(--radius);}
 .table-oval{position:absolute;transform:translate(-50%,-50%);width:340px;height:190px;border:2px solid var(--border);border-radius:50%;background:rgba(18,18,26,.8);}
 .table-trick-cards{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;}
 .trick-play{position:absolute;transform:translate(-50%,-50%);display:block;}
@@ -307,7 +308,6 @@ body.light-mode .card.type-jester{background:linear-gradient(135deg,#fef0dc,#fdd
   <div class="game-header">
     <span class="game-title">WIZARD 330</span>
     <span id="header-round" style="color:var(--text-mid);font-size:.95rem;">Round —</span>
-    <button id="theme-toggle-btn" onclick="toggleTheme()" style="background:none;border:1px solid var(--border);border-radius:20px;padding:3px 10px;cursor:pointer;font-size:.9rem;color:var(--text-dim);transition:all .2s;" title="Toggle light/dark mode">🌙</button>
   </div>
   <div class="game-body">
     <!-- LEFT PANEL -->
@@ -602,9 +602,7 @@ function toggleTheme(){
   const isLight=document.body.classList.toggle('light-mode');
   localStorage.setItem('wizardTheme', isLight?'light':'dark');
   const icon=isLight?'☀️':'🌙';
-  const btn=document.getElementById('theme-toggle-btn');
   const lobbyBtn=document.getElementById('theme-toggle-lobby');
-  if(btn)btn.textContent=icon;
   if(lobbyBtn)lobbyBtn.textContent=icon;
 }
 // Restore theme on load
@@ -613,8 +611,6 @@ function toggleTheme(){
   if(localStorage.getItem('wizardTheme')==='light'){
     document.body.classList.add('light-mode');
     document.addEventListener('DOMContentLoaded',()=>{
-      const btn=document.getElementById('theme-toggle-btn');
-      if(btn)btn.textContent='☀️';
       const lb=document.getElementById('theme-toggle-lobby');
       if(lb)lb.textContent='☀️';
     });
