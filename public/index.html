@@ -26,6 +26,15 @@ function restoreEndModal(modalId, minId){
   --target-color:#ff6b35;--chat-color:#5dade2;
   --radius:12px;--card-w:82px;--card-h:118px;
 }
+body.light-mode{
+  --bg:#f0ebe0;--surface:#faf6ee;--card-bg:#ffffff;--border:#d4c9b0;
+  --gold:#8a6a1a;--gold-light:#6b5010;--gold-dim:#c8a84c;
+  --red:#a02020;--red-light:#c0392b;
+  --text:#2a2218;--text-dim:#8a7a60;--text-mid:#5a4a30;
+  --wizard-color:#6a2d9e;--jester-color:#c05a00;
+  --super-trump:#007a9e;--dead-color:#a02020;--green:#1e7e44;
+  --target-color:#d04010;--chat-color:#2060a0;
+}
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:var(--bg);color:var(--text);font-family:'Crimson Pro',serif;min-height:100vh;overflow-x:hidden;}
 body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse at 20% 20%,rgba(201,168,76,.04) 0%,transparent 60%),radial-gradient(ellipse at 80% 80%,rgba(155,89,182,.05) 0%,transparent 60%);pointer-events:none;z-index:0;}
@@ -83,12 +92,14 @@ input:focus{border-color:var(--gold-dim);}
 .panel-section{margin-bottom:1rem;}
 .panel-title{font-family:'Cinzel Decorative',serif;font-size:.8rem;color:var(--gold-dim);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.6rem;padding-bottom:.3rem;border-bottom:1px solid var(--border);}
 .score-row{display:grid;grid-template-columns:1fr auto;align-items:center;padding:.5rem .3rem;border-bottom:1px solid rgba(46,46,74,.5);font-size:1rem;}
+body.light-mode .score-row{border-bottom-color:rgba(180,160,120,.4);}
 .score-row.active-turn{background:rgba(201,168,76,.1);border-radius:4px;}
 .score-row.is-dead .p-name,.score-row.is-dead .p-score{color:var(--dead-color);}
 .p-name{color:var(--text-mid);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .p-score{color:var(--gold);font-weight:600;text-align:right;min-width:40px;}
 .turn-arrow{color:var(--gold);margin-right:4px;animation:pulse 1s ease-in-out infinite;}
 .bid-row{display:grid;grid-template-columns:1fr auto auto;gap:0 8px;padding:.45rem .3rem;border-bottom:1px solid rgba(46,46,74,.4);font-size:.95rem;}
+body.light-mode .bid-row{border-bottom-color:rgba(180,160,120,.4);}
 .bid-row.active-turn{background:rgba(201,168,76,.1);border-radius:4px;}
 .bid-row .p-name{color:var(--text-mid);}
 .bid-val{color:var(--gold);min-width:26px;text-align:right;}
@@ -165,6 +176,8 @@ input:focus{border-color:var(--gold-dim);}
 .card.suit-hearts,.card.suit-diamonds{color:var(--red-light);}
 .card.suit-clubs,.card.suit-spades{color:#ddd;}
 .card.type-wizard{background:linear-gradient(135deg,#1a0a2e,#2d1b4e);border-color:var(--wizard-color);color:var(--wizard-color);}
+body.light-mode .card.type-wizard{background:linear-gradient(135deg,#e8d8f8,#d0b8f0);}
+body.light-mode .card.type-jester{background:linear-gradient(135deg,#fef0dc,#fdd8a8);}
 .card.type-jester{background:linear-gradient(135deg,#1a0f00,#2e1e00);border-color:var(--jester-color);color:var(--jester-color);}
 .card .card-value{font-size:1rem;line-height:1;}
 .card .card-suit-icon{font-size:1.3rem;line-height:1;}
@@ -291,6 +304,7 @@ input:focus{border-color:var(--gold-dim);}
   <div class="game-header">
     <span class="game-title">WIZARD 330</span>
     <span id="header-round" style="color:var(--text-mid);font-size:.95rem;">Round —</span>
+    <button id="theme-toggle-btn" onclick="toggleTheme()" style="background:none;border:1px solid var(--border);border-radius:20px;padding:3px 10px;cursor:pointer;font-size:.9rem;color:var(--text-dim);transition:all .2s;" title="Toggle light/dark mode">🌙</button>
   </div>
   <div class="game-body">
     <!-- LEFT PANEL -->
@@ -553,6 +567,7 @@ input:focus{border-color:var(--gold-dim);}
 </div>
 
 <!-- Stats Button -->
+<button id="theme-toggle-fixed" onclick="toggleTheme()" style="position:fixed;bottom:5rem;right:1rem;z-index:50;width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;" title="Toggle light/dark mode">🌙</button>
 <button class="stats-btn" id="stats-btn" onclick="openModal('stats-modal')" style="display:none;" title="Statistics">📊</button>
 
 
@@ -581,6 +596,27 @@ function joinRoom(){
   if(code.length<2)return setErr('join-error','Please enter room code');
   socket.emit('join_room',{name,code});
 }
+function toggleTheme(){
+  const isLight=document.body.classList.toggle('light-mode');
+  localStorage.setItem('wizardTheme', isLight?'light':'dark');
+  const icon=isLight?'☀️':'🌙';
+  const btn=document.getElementById('theme-toggle-btn');
+  const fixedBtn=document.getElementById('theme-toggle-fixed');
+  if(btn)btn.textContent=icon;
+  if(fixedBtn)fixedBtn.textContent=icon;
+}
+// Restore theme on load
+(function(){
+  if(localStorage.getItem('wizardTheme')==='light'){
+    document.body.classList.add('light-mode');
+    document.addEventListener('DOMContentLoaded',()=>{
+      const btn=document.getElementById('theme-toggle-btn');
+      const fixedBtn=document.getElementById('theme-toggle-fixed');
+      if(btn)btn.textContent='☀️';
+      if(fixedBtn)fixedBtn.textContent='☀️';
+    });
+  }
+})();
 function startGame(){socket.emit('start_game');}
 function confirmSeating(){socket.emit('confirm_seating');}
 function setTrump(suit){socket.emit('set_trump',{suit});}
