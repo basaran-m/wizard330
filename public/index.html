@@ -113,6 +113,7 @@ body.light-mode .bid-row{border-bottom-color:rgba(180,160,120,.4);}
 .exact{background:rgba(201,168,76,.15);border:1px solid var(--gold);color:var(--gold);}
 .trump-suit-red{color:var(--red-light);font-size:1.05rem;}
 .trump-suit-black{color:#ddd;font-size:1.05rem;}
+body.light-mode .trump-suit-black{color:#1a1a1a;}
 .super-trump-label{font-size:.95rem;color:var(--text-mid);margin-top:.3rem;}
 .super-trump-value{font-size:.95rem;color:var(--text);margin-top:.15rem;}
 .wiz-table{border-collapse:collapse;width:100%;margin-top:.4rem;font-size:.95rem;}
@@ -175,6 +176,7 @@ body.light-mode .bid-row{border-bottom-color:rgba(180,160,120,.4);}
 .card.queue-highlight{border-color:var(--jester-color);box-shadow:0 0 10px rgba(230,126,22,.4);}
 .card.suit-hearts,.card.suit-diamonds{color:var(--red-light);}
 .card.suit-clubs,.card.suit-spades{color:#ddd;}
+body.light-mode .card.suit-clubs,body.light-mode .card.suit-spades{color:#1a1a1a;}
 .card.type-wizard{background:linear-gradient(135deg,#1a0a2e,#2d1b4e);border-color:var(--wizard-color);color:var(--wizard-color);}
 body.light-mode .card.type-wizard{background:linear-gradient(135deg,#e8d8f8,#d0b8f0);}
 body.light-mode .card.type-jester{background:linear-gradient(135deg,#fef0dc,#fdd8a8);}
@@ -567,7 +569,6 @@ body.light-mode .card.type-jester{background:linear-gradient(135deg,#fef0dc,#fdd
 </div>
 
 <!-- Stats Button -->
-<button id="theme-toggle-fixed" onclick="toggleTheme()" style="position:fixed;bottom:5rem;right:1rem;z-index:50;width:40px;height:40px;border-radius:50%;border:1px solid var(--border);background:var(--surface);color:var(--text-dim);font-size:1.1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;" title="Toggle light/dark mode">🌙</button>
 <button class="stats-btn" id="stats-btn" onclick="openModal('stats-modal')" style="display:none;" title="Statistics">📊</button>
 
 
@@ -601,9 +602,7 @@ function toggleTheme(){
   localStorage.setItem('wizardTheme', isLight?'light':'dark');
   const icon=isLight?'☀️':'🌙';
   const btn=document.getElementById('theme-toggle-btn');
-  const fixedBtn=document.getElementById('theme-toggle-fixed');
   if(btn)btn.textContent=icon;
-  if(fixedBtn)fixedBtn.textContent=icon;
 }
 // Restore theme on load
 (function(){
@@ -611,9 +610,7 @@ function toggleTheme(){
     document.body.classList.add('light-mode');
     document.addEventListener('DOMContentLoaded',()=>{
       const btn=document.getElementById('theme-toggle-btn');
-      const fixedBtn=document.getElementById('theme-toggle-fixed');
       if(btn)btn.textContent='☀️';
-      if(fixedBtn)fixedBtn.textContent='☀️';
     });
   }
 })();
