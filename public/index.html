@@ -307,7 +307,8 @@ body.light-mode .card.type-jester{background:linear-gradient(135deg,#fef0dc,#fdd
 <div id="game-screen" class="screen">
   <div class="game-header">
     <span class="game-title">WIZARD 330</span>
-    <span id="header-round" style="color:var(--text-mid);font-size:.95rem;">Round —</span>
+    <span id="header-round" style="color:var(--text-mid);font-size:.95rem;margin-right:auto;margin-left:1rem;">Round —</span>
+    <button id="theme-toggle-game" onclick="toggleTheme()" style="background:none;border:1px solid var(--border);border-radius:20px;padding:3px 10px;cursor:pointer;font-size:.9rem;color:var(--text-dim);transition:all .2s;flex-shrink:0;" title="Toggle light/dark mode">🌙</button>
   </div>
   <div class="game-body">
     <!-- LEFT PANEL -->
@@ -603,7 +604,9 @@ function toggleTheme(){
   localStorage.setItem('wizardTheme', isLight?'light':'dark');
   const icon=isLight?'☀️':'🌙';
   const lobbyBtn=document.getElementById('theme-toggle-lobby');
+  const gameBtn=document.getElementById('theme-toggle-game');
   if(lobbyBtn)lobbyBtn.textContent=icon;
+  if(gameBtn)gameBtn.textContent=icon;
 }
 // Restore theme on load
 (function(){
@@ -612,7 +615,9 @@ function toggleTheme(){
     document.body.classList.add('light-mode');
     document.addEventListener('DOMContentLoaded',()=>{
       const lb=document.getElementById('theme-toggle-lobby');
+      const gb=document.getElementById('theme-toggle-game');
       if(lb)lb.textContent='☀️';
+      if(gb)gb.textContent='☀️';
     });
   }
 })();
@@ -689,6 +694,8 @@ socket.on('game_state',(state)=>{
 function showScreen(name){
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById(name+'-screen').classList.add('active');
+  const fixedBtn=document.getElementById('theme-toggle-lobby');
+  if(fixedBtn)fixedBtn.style.display=name==='game'?'none':'block';
 }
 
 // ── WAITING ───────────────────────────────────────────────────────────────────
