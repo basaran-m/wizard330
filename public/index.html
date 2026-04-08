@@ -388,11 +388,7 @@ body.light-mode .card.type-jester{background:linear-gradient(135deg,#fef0dc,#fdd
         <div class="bid-panel-info">You won the trick with a dishonorable steal. Choose a card from your hand to queue.</div>
         <div class="hand-cards" id="queue-hand-cards"></div>
       </div>
-      <div class="bid-panel" id="deferred-queue-panel">
-        <div class="bid-panel-title">Deferred Queue</div>
-        <div class="bid-panel-info">You had a dishonorable steal with few cards left last round. Choose a card to queue before play begins.</div>
-        <div class="hand-cards" id="deferred-queue-hand"></div>
-      </div>
+
       <div class="hand-area">
         <div class="hand-label" id="hand-label">Your Hand</div>
         <div class="hand-cards" id="hand-cards"></div>
@@ -627,7 +623,6 @@ function setTrump(suit){socket.emit('set_trump',{suit});}
 function placeBid(bid){socket.emit('place_bid',{bid});}
 function playCard(idx){socket.emit('play_card',{cardIndex:idx});}
 function selectQueueCard(idx){socket.emit('select_queue_card',{cardIndex:idx});document.getElementById('queue-panel').classList.remove('visible');}
-function selectDeferredQueue(idx){socket.emit('select_deferred_queue',{cardIndex:idx});document.getElementById('deferred-queue-panel').classList.remove('visible');}
 function nextRound(){socket.emit('next_round');closeModal('round-modal');}
 function setNumRounds(n){socket.emit('set_num_rounds',{numRounds:n});}
 function playAgain(){closeModal('game-end-modal');window.location.reload();}
@@ -968,18 +963,42 @@ function renderHand(state){
   const forcedQueueCard=myQueue.length>0&&isMyPlayTurn?myQueue[0]:null;
   const forcedIsPlayable=forcedQueueCard&&!justQueued?isValidClientPlay(forcedQueueCard,state.currentTrick||[]):false;
   console.log('[HAND] isMyPlayTurn='+isMyPlayTurn+' justQueued='+justQueued+' isLeading='+isLeading+' forcedQueueCard='+JSON.stringify(forcedQueueCard));
+
+  // Forced Ace: check if K♥ is currently winning and we have A♥
+  let forcedAce=false;
+  if(isMyPlayTurn&&(state.currentTrick||[]).length>0){
+    const trick=state.currentTrick||[];
+    // Find current winning card (simplified: check if any card is K♥)
+    // We check state.currentTrick for K♥ winning — trust server to enforce, just grey out visually
+    const kingHearts=trick.find(p=>p.card.type==='normal'&&p.card.value===13&&p.card.suit==='hearts');
+    if(kingHearts){
+      // Check if K♥ is still winning (no higher card played after it)
+      const hasHigher=trick.some(p=>p.card.type==='normal'&&p.card.suit==='hearts'&&p.card.value>13);
+      const hasWiz=trick.some(p=>p.card.type==='wizard');
+      if(!hasHigher&&!hasWiz){
+        const aceH={type:'normal',value:14,suit:'hearts'};
+        const hasAce=myHand.some(c=>c.type==='normal'&&c.value===14&&c.suit==='hearts');
+        const aceValid=hasAce&&isValidClientPlay(aceH,trick);
+        if(hasAce&&aceValid)forcedAce=true;
+      }
+    }
+  }
+
   area.innerHTML=myHand.map((card,i)=>{
     if(isQueueSelect)return renderCardHTML(card,null,false,true,i,true,'selectQueueCard');
     if(!isMyPlayTurn)return renderCardHTML(card,null,false,false,null,false);
     const valid=isValidClientPlay(card,state.currentTrick||[]);
+    const isAceOfHearts=card.type==='normal'&&card.value===14&&card.suit==='hearts';
     const isQueueCard=forcedQueueCard&&card.type===forcedQueueCard.type&&card.suit===forcedQueueCard.suit&&card.value===forcedQueueCard.value;
     let clickable;
     if(justQueued&&isLeading){
-      // Just queued and leading: any card except the queue card itself
       clickable=!isQueueCard&&valid;
     } else if(forcedIsPlayable){
-      // Normal forced queue: only the queue card
+      // Queue forced — ace rule does not apply
       clickable=isQueueCard;
+    } else if(forcedAce){
+      // Forced ace only when no queue is forcing a card
+      clickable=isAceOfHearts;
     } else {
       clickable=valid;
     }
@@ -1023,11 +1042,7 @@ function handleModals(state){
     document.getElementById('queue-hand-cards').innerHTML=myHand.map((c,i)=>renderCardHTML(c,null,false,true,i,true,'selectQueueCard')).join('');
     document.getElementById('queue-panel').classList.add('visible');
   }else document.getElementById('queue-panel').classList.remove('visible');
-  if(state.state==='deferred_queue'&&state.deferredQueues&&state.deferredQueues.length>0&&state.deferredQueues[0].playerIndex===myIndex){
-    console.log('[MODAL] Opening deferred-queue-modal for player '+myIndex);
-    document.getElementById('deferred-queue-hand').innerHTML=myHand.map((c,i)=>renderCardHTML(c,null,false,true,i,true,'selectDeferredQueue')).join('');
-    document.getElementById('deferred-queue-panel').classList.add('visible');
-  }else document.getElementById('deferred-queue-panel').classList.remove('visible');
+  // deferred queue is now auto-assigned — no panel needed
   if(state.state==='round_end')openRoundEndModal(state);
   else closeModal('round-modal');
   if(state.state==='game_end')openGameEndModal(state);
@@ -1381,12 +1396,23 @@ function isValidClientPlay2(card,trick,hand){
 function renderFlippedCard(state){
   const el=document.getElementById('right-flipped-card');
   if(!el)return;
-  const card=state.stage===2?state.s2TrumpCard:state.trumpCard;
-  if(!card){el.innerHTML='';return;}
   const sc=0.8, w=Math.round(82*sc), h=Math.round(118*sc);
-  el.innerHTML=`<div style="width:${w}px;height:${h}px;overflow:hidden;flex-shrink:0;">
-    <div style="transform:scale(${sc});transform-origin:top left;display:inline-block;">${renderCardHTML(card,null,false,false,null,false)}</div>
+  const mkCard=c=>`<div style="width:${w}px;height:${h}px;overflow:hidden;flex-shrink:0;">
+    <div style="transform:scale(${sc});transform-origin:top left;display:inline-block;">${renderCardHTML(c,null,false,false,null,false)}</div>
   </div>`;
+  if(state.stage===2){
+    const trumpCard=state.s2TrumpCard;
+    const stCard=state.s2SuperTrump;
+    if(!trumpCard&&!stCard){el.innerHTML='';return;}
+    el.innerHTML=`<div style="display:flex;gap:4px;align-items:flex-start;">
+      ${trumpCard?mkCard(trumpCard):''}
+      ${stCard?mkCard(stCard):''}
+    </div>`;
+  } else {
+    const card=state.trumpCard;
+    if(!card){el.innerHTML='';return;}
+    el.innerHTML=mkCard(card);
+  }
 }
 
 function renderS2Status(state){
@@ -1470,11 +1496,16 @@ function renderS2Table(state){
       trumpEl.innerHTML='<span style="color:var(--text-dim);">TBD</span>';
     }
   }
-  // Hide super trump label
+  // Show super trump in Stage 2
   const stLabel=document.getElementById('right-super-label');
   const stVal=document.getElementById('right-super-value');
-  if(stLabel) stLabel.style.display='none';
-  if(stVal) stVal.textContent='';
+  if(state.s2SuperTrump){
+    if(stLabel){stLabel.style.display='block';stLabel.textContent='Super Trump:';}
+    if(stVal) stVal.textContent=cardDisplayName(state.s2SuperTrump);
+  } else {
+    if(stLabel) stLabel.style.display='none';
+    if(stVal) stVal.textContent='';
+  }
 
   // Clear Stage 1 trick cards from table
   const trickArea=document.getElementById('table-trick-cards');
