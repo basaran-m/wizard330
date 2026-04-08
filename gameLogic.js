@@ -286,6 +286,27 @@ function checkToggle(trumpCard, round) {
 }
 
 
+
+function nextSuperTrumpValue(card) {
+  if (card.type === 'wizard') {
+    // Wizard → Ace of same suit (map wizard suit back to normal suit by index)
+    const wizIdx = WIZARD_SUITS.indexOf(card.suit);
+    return { type: 'normal', value: 14, suit: SUITS[wizIdx] };
+  }
+  if (card.type === 'jester') {
+    // Jester → Wizard of same suit mapping
+    const jestIdx = JESTER_SUITS.indexOf(card.suit);
+    return { type: 'wizard', value: null, suit: WIZARD_SUITS[jestIdx] };
+  }
+  // Normal card — suit index used to map to jester/wizard suit
+  const suitIdx = SUITS.indexOf(card.suit);
+  if (card.value === 2) {
+    // 2 → Jester of same suit mapping
+    return { type: 'jester', value: null, suit: JESTER_SUITS[suitIdx] };
+  }
+  return { type: 'normal', value: card.value - 1, suit: card.suit };
+}
+
 // ── STAGE 2: ДРАЗІВ ──────────────────────────────────────────────────────────
 
 function getValueGroup(value) {
@@ -334,8 +355,15 @@ function isValidPlay2(hand, card, trick) {
   return card.type === 'normal' && card.value === ledValue;
 }
 
-function currentTrickWinner2(plays, trumpValue) {
+function currentTrickWinner2(plays, trumpValue, superTrump) {
   if (plays.length === 0) return null;
+
+  // Super trump beats everything (check per-play snapshot like Stage 1)
+  const stPlays = plays.filter(p => {
+    const st = p.superTrumpAtPlay !== undefined ? p.superTrumpAtPlay : superTrump;
+    return st && cardsMatch(p.card, st);
+  });
+  if (stPlays.length > 0) return stPlays[stPlays.length - 1]; // last super trump wins
 
   // Last jester wins over everything (if any jester present)
   const jesterPlays = plays.filter(p => p.card.type === 'jester');
@@ -382,8 +410,8 @@ function currentTrickWinner2(plays, trumpValue) {
   return candidates[0];
 }
 
-function determineTrickWinner2(plays, trumpValue) {
-  const w = currentTrickWinner2(plays, trumpValue);
+function determineTrickWinner2(plays, trumpValue, superTrump) {
+  const w = currentTrickWinner2(plays, trumpValue, superTrump);
   return w ? w.playerIndex : null;
 }
 
@@ -429,6 +457,6 @@ module.exports = {
   SUITS, WIZARD_SUITS, JESTER_SUITS,
   // Stage 2
   dealStage2, effectiveLedValue, isValidPlay2,
-  currentTrickWinner2, determineTrickWinner2,
+  currentTrickWinner2, determineTrickWinner2, nextSuperTrumpValue,
   getValueGroup, getScoreCategory, categoryRank, computeFinalScore, rankFinalScores,
 };

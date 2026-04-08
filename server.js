@@ -12,7 +12,7 @@ const {
 } = require('./gameLogic');
 const {
   dealStage2, effectiveLedValue, isValidPlay2,
-  determineTrickWinner2, currentTrickWinner2,
+  determineTrickWinner2, currentTrickWinner2, nextSuperTrumpValue,
   getScoreCategory, categoryRank, computeFinalScore, rankFinalScores,
 } = require('./gameLogic');
 
@@ -77,6 +77,7 @@ function createRoom(code) {
     s2DealerIndex: null,
     s2N: null,
     s2TrumpCard: null,
+    s2SuperTrump: null,
     s2TrumpValue: null,     // number, 'dealer_choice', or null
     s2Bids: {},
     s2Tricks: {},
@@ -151,6 +152,7 @@ function roomSummary(room) {
     s2DealerIndex: room.s2DealerIndex,
     s2N: room.s2N,
     s2TrumpCard: room.s2TrumpCard,
+    s2SuperTrump: room.s2SuperTrump,
     s2TrumpValue: room.s2TrumpValue,
     s2Bids: room.s2Bids,
     s2Tricks: room.s2Tricks,
@@ -167,11 +169,23 @@ function roomSummary(room) {
 function broadcast(room) {
   const summary = roomSummary(room);
   const s2States = ['s2_bidding', 's2_dealer_adjust', 's2_playing', 's2_playing_locked', 's2_waiting_trump', 's2_lobby', 's2_tiebreaker', 'final_end'];
+  // Players with secret deferred queues (not yet revealed) — only visible to themselves during bidding
+  const secretQueuePlayers = new Set(
+    (room.deferredQueues || []).filter(dq => !dq.revealed && dq.secretCard).map(dq => dq.playerIndex)
+  );
   room.players.forEach((p, i) => {
     const sock = io.sockets.sockets.get(p.id);
     if (sock) {
       const hand = s2States.includes(room.state) ? (room.s2Hands[i] || []) : (room.hands[i] || []);
-      sock.emit('game_state', { ...summary, myIndex: i, myHand: hand, isHost: p.id === room.hostId });
+      // Filter queues: hide secret queue cards from other players during bidding
+      let queues = summary.queues;
+      if (room.state === 'bidding' && secretQueuePlayers.size > 0) {
+        queues = { ...summary.queues };
+        for (const secretIdx of secretQueuePlayers) {
+          if (secretIdx !== i) queues[secretIdx] = []; // hide from others
+        }
+      }
+      sock.emit('game_state', { ...summary, queues, myIndex: i, myHand: hand, isHost: p.id === room.hostId });
     }
   });
 }
@@ -292,6 +306,22 @@ function startRound(room) {
 }
 
 function startBidding(room) {
+  // Auto-assign deferred queues randomly before bidding (secret until after bidding)
+  if (room.deferredQueues && room.deferredQueues.length > 0) {
+    for (const dq of room.deferredQueues) {
+      const hand = room.hands[dq.playerIndex];
+      if (hand && hand.length > 0) {
+        const randomIdx = Math.floor(Math.random() * hand.length);
+        const card = hand[randomIdx];
+        room.queues[dq.playerIndex].push(card);
+        room.stats[dq.playerIndex].queues++;
+        room.justQueued[dq.playerIndex] = true;
+        // Mark as secret (not yet revealed to others)
+        dq.secretCard = card;
+        dq.revealed = false;
+      }
+    }
+  }
   room.state = 'bidding';
   room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
 }
@@ -480,6 +510,7 @@ function startStage2Lobby(room) {
 
 function startStage2(room) {
   room.stage = 2;
+  room.s2SuperTrump = room.superTrump ? { ...room.superTrump } : null;
   const n = room.s2N;
   const { hands, trumpCard, trumpValue } = dealStage2(room.players.length, n);
   room.s2Hands = hands;
@@ -767,47 +798,26 @@ io.on('connection', (socket) => {
       const ouText = room.overUnder > 0 ? `+${room.overUnder} over` : room.overUnder < 0 ? `${room.overUnder} under` : 'exactly right';
       addEvent(room, `Bidding done — ${ouText}`, 'event');
       // Check for deferred queues AFTER bidding is done
+      // Reveal deferred queue cards to all players now that bidding is done
       if (room.deferredQueues && room.deferredQueues.length > 0) {
-        console.log(`[DEFERRED_QUEUE] state=deferred_queue after bidding, player=${room.deferredQueues[0].playerIndex}`);
-        room.state = 'deferred_queue';
-        room.currentPlayerIndex = room.deferredQueues[0].playerIndex;
-      } else {
-        room.state = 'playing';
-        room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
-        room.trickLeaderIndex = room.currentPlayerIndex;
+        for (const dq of room.deferredQueues) {
+          if (dq.secretCard) {
+            addEvent(room, `${room.players[dq.playerIndex].name} queued ${cardDisplayName(dq.secretCard)} (deferred)`, 'queue');
+            dq.revealed = true;
+          }
+        }
+        room.deferredQueues = [];
       }
+      room.state = 'playing';
+      room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
+      room.trickLeaderIndex = room.currentPlayerIndex;
     } else {
       room.currentPlayerIndex = next;
     }
     broadcast(room);
   });
 
-  socket.on('select_deferred_queue', ({ cardIndex }) => {
-    const room = rooms[socket.roomCode];
-    if (!room || room.state !== 'deferred_queue') return;
-    const myIndex = room.players.findIndex(p => p.id === socket.id);
-    const deferred = room.deferredQueues[0];
-    console.log(`[DEFERRED_QUEUE] select from player=${myIndex}, expected=${deferred?.playerIndex}, cardIndex=${cardIndex}`);
-    if (!deferred || deferred.playerIndex !== myIndex) return;
-    const hand = room.hands[myIndex];
-    if (cardIndex < 0 || cardIndex >= hand.length) return;
-    const card = hand[cardIndex];
-    // Don't remove from hand — card stays until played
-    room.queues[myIndex].push(card);
-    room.stats[myIndex].queues++;
-    room.deferredQueues.shift();
-    room.justQueued[myIndex] = true;  // suppress forced play this turn
-    addEvent(room, `${room.players[myIndex].name} queued ${cardDisplayName(card)} (deferred)`, 'queue');
-    if (room.deferredQueues.length > 0) {
-      room.currentPlayerIndex = room.deferredQueues[0].playerIndex;
-      broadcast(room);
-    } else {
-      // All deferred queues resolved — start play
-      room.state = 'playing';
-      room.currentPlayerIndex = room.trickLeaderIndex;
-      broadcast(room);
-    }
-  });
+  // select_deferred_queue removed — deferred queues are now auto-assigned randomly before bidding
 
   socket.on('play_card', ({ cardIndex }) => {
     const room = rooms[socket.roomCode];
@@ -859,6 +869,24 @@ io.on('connection', (socket) => {
     if (!isValidPlay(hand, card, room.currentTrick)) {
       room.state = 'playing';
       return socket.emit('error', 'Invalid play — must follow suit');
+    }
+
+    // Forced Ace: if K♥ is currently winning and player has A♥ and it's a valid play, must play it
+    // Queue rule takes priority — only applies when no queue card is being forced
+    const noQueueForced = myQueue.length === 0 || !(hand.some(c => cardsMatch(c, myQueue[0])) && isValidPlay(hand, myQueue[0], room.currentTrick));
+    if (noQueueForced) {
+      const effectiveTrumpCheck = room.trumpSuit === 'dealer_choice' ? null : room.trumpSuit;
+      const currentWinnerFA = currentTrickWinner(room.currentTrick, effectiveTrumpCheck, room.superTrump);
+      if (currentWinnerFA && currentWinnerFA.card.type === 'normal' && currentWinnerFA.card.value === 13 && currentWinnerFA.card.suit === 'hearts') {
+        const aceOfHearts = { type: 'normal', value: 14, suit: 'hearts' };
+        const hasAce = hand.some(c => cardsMatch(c, aceOfHearts));
+        const aceIsValid = hasAce && isValidPlay(hand, aceOfHearts, room.currentTrick);
+        if (hasAce && aceIsValid && !cardsMatch(card, aceOfHearts)) {
+          room.state = 'playing';
+          room.currentTrickPlayed.delete(myIndex);
+          return socket.emit('error', 'You must play the Ace of Hearts — it is forced!');
+        }
+      }
     }
 
     // Remove from hand
@@ -1197,10 +1225,20 @@ io.on('connection', (socket) => {
       else if (jest.confirmedDistinct === 1 && timesThisRound >= 1) { jest.confirmedDistinct = 2; room.totalJesters++; }
       jest.rounds.push(room.s2N);
     }
-    room.s2CurrentTrick.push({ playerIndex: myIndex, card });
+    // Store super trump snapshot before potential cycling
+    const s2SuperTrumpAtPlay = room.s2SuperTrump ? { ...room.s2SuperTrump } : null;
+    // Cycle super trump if toggle is on and super trump was played
+    if (room.toggleState && room.s2SuperTrump && cardsMatch(card, room.s2SuperTrump)) {
+      const nextST = nextSuperTrumpValue(room.s2SuperTrump);
+      room.s2SuperTrump = nextST;
+      addEvent(room, `🔀 Super trump cycled to ${cardDisplayName(nextST)}!`, 'toggle');
+    }
+    room.s2CurrentTrick.push({ playerIndex: myIndex, card, superTrumpAtPlay: s2SuperTrumpAtPlay });
+    // Also track super trump stats
+    if (s2SuperTrumpAtPlay && cardsMatch(card, s2SuperTrumpAtPlay)) room.stats[myIndex].superTrumps++;
     const n = room.players.length;
     if (room.s2CurrentTrick.length === n) {
-      const winnerIndex = determineTrickWinner2(room.s2CurrentTrick, room.s2TrumpValue);
+      const winnerIndex = determineTrickWinner2(room.s2CurrentTrick, room.s2TrumpValue, room.s2SuperTrump);
       room.s2Tricks[winnerIndex]++;
       const winnerName = room.players[winnerIndex].name;
       const winCard = room.s2CurrentTrick.find(p => p.playerIndex === winnerIndex)?.card;
