@@ -1,4 +1,4 @@
-# Wizard 330 + Дразів 🧙🃏
+# Wizard 330
 
 A multiplayer two-stage card game for 2–8 players, playable in the browser. Stage 1 is a trick-taking bidding game called Wizard 330 with custom mechanics. Stage 2 (Дразів) is a reverse trick-taking game where trump is a value rather than a suit. Final scores are the product of both stages.
 
@@ -10,64 +10,87 @@ A multiplayer two-stage card game for 2–8 players, playable in the browser. St
 
 1. Go to [github.com](https://github.com) and create a free account if you don't have one
 2. Click **"New repository"** → name it `wizard-game` → click **"Create repository"**
-3. Upload all files, preserving the folder structure:
+3. Upload all files, keeping the folder structure:
    - `server.js`
    - `gameLogic.js`
    - `package.json`
-   - `public/index.html` ← create the `public/` folder first
+   - `README.md`
+   - `public/index.html` ← in the GitHub web UI, click **"Add file"** and type `public/index.html` as the filename; GitHub creates the folder for you
 
-   In the GitHub web UI, click **"Add file"** and type `public/index.html` as the filename — GitHub will create the folder automatically.
+To update an existing repository, upload the new files over the old ones (same names, same folders) and commit.
 
 ### 2. Deploy on Railway
 
-1. Go to [railway.app](https://railway.app) and sign up with your GitHub account
+1. Go to [railway.com](https://railway.com) and sign up with your GitHub account
 2. Click **"New Project"** → **"Deploy from GitHub repo"**
 3. Select your `wizard-game` repository
-4. Railway auto-detects Node.js and runs `npm start` — no config needed
+4. Railway detects Node.js and runs `npm start`, so no configuration is needed
 5. Click **"Settings"** → **"Generate Domain"** to get a public URL
 6. Share that URL with your friends
 
 **Notes:**
-- If you update the code on GitHub, Railway redeploys automatically
-- Hard-refresh (`Ctrl+Shift+R`) after a redeploy to clear cached JS
-- If Railway's free credit runs out, the app is easy to migrate to Render or Fly.io — no code changes needed, just reconnect the GitHub repo
+- When you change the code on GitHub, Railway redeploys automatically. Games are kept in the server's memory, so **a redeploy ends any game in progress**. Update between games.
+- Players don't need to hard-refresh after a redeploy: the page is sent with no-cache headers, so a normal reload gets the new version.
+- `/healthz` answers `ok` while the server is running. You can use it as the health check path in Railway's service settings.
+- Requires Node.js 18 or newer (Railway picks this up from `package.json`).
+- If Railway's free credit runs out, the app is easy to move to Render or Fly.io. No code changes are needed; just connect the GitHub repo there.
+
+### Optional settings
+
+You can set these as environment variables (in Railway: your service → **Variables**). Leave them out to use the defaults.
+
+| Variable | Default | What it does |
+|----------|---------|--------------|
+| `TRICK_PAUSE_MS` | 2500 | How long a finished trick stays on the table (milliseconds) |
+| `QUEUE_PAUSE_MS` | 1000 | Pause after a queue card is picked |
+| `LOBBY_GRACE_MS` | 20000 | How long a seat in the waiting room is kept after someone disconnects |
+| `EMPTY_ROOM_TTL_MS` | 1800000 | A room is deleted this long after everyone has left (30 minutes) |
 
 ---
 
 ## How to Start a Game
 
-1. One player opens the URL and enters their name, then clicks **Create Room**
-2. They share the 5-letter room code with everyone else
-3. Other players join by entering the code on the same URL
-4. The **host** (room creator) selects the number of rounds and clicks **Start Game**
-5. A seating draw determines player order and the first dealer
+1. One player opens the URL, enters their name and clicks **Create room**
+2. They share the 5-letter room code with everyone else (the **Copy code** button copies it; codes never use I, L or O, so they're easy to read out)
+3. Other players open the same URL, choose **Join a room** and enter the code. Names can be up to 20 characters and must be different from everyone else's in the room
+4. The **host** (the room's creator) sets the number of rounds (type it, use − and +, or **Maximum**: up to 120 ÷ players) and clicks **Start game**
+5. A seating draw decides the player order and the first dealer
 6. Play through all rounds of Stage 1
-7. After Stage 1, the host decides whether to continue into Stage 2
+7. After Stage 1, the host decides whether to continue into Stage 2 (Дразів)
 8. If Stage 2 is played, the final score is Stage 1 score × Stage 2 score
+
+### Reconnecting
+
+- **Refresh or lost connection:** the page reconnects and puts you back in your seat by itself. A banner shows while the connection is down.
+- **New tab or browser window on the same device:** the lobby shows a **Rejoin** button.
+- **Another device:** join with the same room code and the **same name** while your old seat is offline, and you get your seat (and cards) back.
+- A seat can only be open in one place: opening it somewhere new closes the old copy ("This seat was opened in another tab or device").
+- In the waiting room, a seat is kept for 20 seconds after a disconnect. Once the game has started, seats are kept for the whole game, and everyone sees who is offline.
+- **Host:** the creator stays host for the whole game. While the creator is offline, the first connected player can use the host buttons.
 
 ---
 
 ## The Cards
 
-Two standard Wizard decks are shuffled together, meaning every card appears twice. Only the cards needed for the game (players × rounds) are drawn.
+Two standard Wizard decks are shuffled together, so every card appears twice. Only the cards needed for the game (players × rounds) are used, and they are reshuffled and dealt again every round.
 
 **Normal cards:** values 2–14 (Ace = 14), four suits: ♠ ♥ ♣ ♦
 
-**Wizards:** value 15, four variants — star (`*`), grape (`O`), bee (`B`), seahorse (`C`)
+**Wizards:** value 15, four kinds: star (`*`), grape (`O`), bee (`B`), seahorse (`C`)
 
-**Jesters:** value 0, four variants — hex (`X`), knight (`N`), atlas (`A`), dortmund (`D`)
+**Jesters:** value 0, four kinds: hex (`X`), knight (`N`), atlas (`A`), dortmund (`D`)
 
-**Suit rank (high to low):** ♠ > ♥ > ♣ > ♦
+**Suit order (high to low), used for draws and labels:** ♠ > ♥ > ♣ > ♦ — Wizards: star > grape > bee > seahorse — Jesters: hex > knight > atlas > dortmund
 
-**Wizard suit rank (high to low):** star > grape > bee > seahorse
-
-**Jester suit rank (high to low):** hex > knight > atlas > dortmund
+**Rank** of a card, used by the suit order and the toggles: Jester 1, 2–10 as printed, Jack 11, Queen 12, King 13, Ace 14, Wizard 15.
 
 ---
 
 ## Seating Draw
 
-Before the game, one card from a fresh standard deck is dealt to each player. Players are seated in descending order — highest card goes first and becomes the first dealer. Tiebreak uses suit rank as above.
+Before the game, each player is dealt one card from a fresh standard deck (60 cards). Players are seated from the highest card down; the highest card becomes the first dealer.
+
+**Card order for draws** (the seating draw and every tie-break draw): Wizards are highest, then Ace down to 2, then Jesters. Cards of the same rank are ordered by the suit order above.
 
 ---
 
@@ -75,22 +98,56 @@ Before the game, one card from a fresh standard deck is dealt to each player. Pl
 
 ### Round Structure
 
-Each round proceeds as follows:
+Each round goes like this:
 
-1. **Target selection** — one player is randomly chosen as the target for the round (see Target Mechanic)
-2. **Deal** — each player receives a number of cards equal to the current round number
-3. **Trump flip** — one additional card is flipped face-up. This determines the trump suit and the super trump:
-   - Normal card flipped → that suit is trump; that card is the super trump
-   - Wizard flipped → dealer chooses the trump suit; the Wizard is the super trump
-   - Jester flipped → no trump this round; the Jester is the super trump
-4. **Deferred queues revealed** — if any player had a deferred queue from the previous round, their randomly assigned queue card is now revealed to all (see Queue Mechanic)
-5. **Bidding** — starting left of the dealer and going clockwise, each player bids how many tricks they will win. The dealer bids last and cannot bid a number that would make the total bids equal the round number
-6. **Play** — tricks are played out (see Trick-Taking Rules)
-7. **Scoring** — scores are updated
+1. **Deal:** each player receives as many cards as the round number
+2. **Flip:** one card is flipped from a **fresh, full 60-card deck** (not from the cards in the game). The flipped card:
+   - is the round's **super trump**
+   - picks the round's **suit order** by its rank, with its suit as label 1 (see Suit Order)
+   - can switch a **toggle** (see Toggles)
+3. **Target selection:** one player may be chosen as the target for the round (see Target)
+4. **Hidden queue pick:** if a player owes a deferred queue from last round, a random card from their new hand is chosen. Only that player can see which card it is (🎲 Hidden queue); everyone else only sees that a hidden card was chosen (see Queues)
+5. **Bidding:** starting left of the dealer and going clockwise, each player bids how many tricks they will win. The dealer bids last and can't bid a number that makes the total equal the round number
+6. **Reveal:** once all bids are in, the hidden queue cards are revealed and go to the back of their owners' queues
+7. **Play:** the player left of the dealer leads the first trick (see Trick-Taking Rules)
+8. **Scoring:** scores are updated, players who missed their bid faint (see Fainting), and the round's results are shown
+
+Because the flip comes from a separate deck, both copies of the super trump card can be in players' hands. The flipped card never counts toward the Wizard and Jester counters.
 
 ### Final Round
 
-In the final round there is no trump suit. The super trump is flipped from the remainder of the deck (cards not used in the main draw) rather than from the game deck.
+The final round has **no trump**: its suit order is empty, so no suit is above any other. A card is still flipped from a fresh deck and is the super trump as usual.
+
+---
+
+## Stage 1 — Suit Order
+
+There is no trump suit. Instead, the flipped card's **rank** picks one of the 15 diagrams below, which say which suits are **above** which. "a > b" means a is above b, and "above" carries through: in 1 > 3 > 4, suit 1 is above suit 4 too. Suits with no line between them don't beat each other.
+
+| Flipped card | Suit order |
+|---|---|
+| Jester | 1 > 4, 2 > 4, 3 > 4 |
+| 2 | 1 > 3, 2 > 3, 3 > 4 |
+| 3 | 1 > 4 |
+| 4 | 1 > 3 > 4, 2 > 4 |
+| 5 | 1 > 4, 2 > 4 |
+| 6 | 1 > 3 > 4 |
+| 7 | 1 > 3, 2 > 4 |
+| 8 | 1 > 3, 1 > 4, 2 > 3, 2 > 4 |
+| 9 | 1 > 3, 1 > 4, 2 > 4 |
+| 10 | 1 > 2, 1 > 3, 2 > 4, 3 > 4 |
+| Jack | 1 > 3, 1 > 4 |
+| Queen | 1 > 2 > 4, 1 > 3 |
+| King | 1 > 2 > 3 > 4 |
+| Ace | 1 > 2, 2 > 3, 2 > 4 |
+| Wizard | 1 > 2, 1 > 3, 1 > 4 |
+| *Final round* | *nothing: no suit is above another* |
+
+**Labels:** label 1 is the flipped card's suit, and labels 2–4 follow down the suit order ♠ → ♥ → ♣ → ♦, wrapping round. For example 5♠ gives ♠ ♥ ♣ ♦, and 5♣ gives ♣ ♦ ♠ ♥. A flipped Wizard or Jester takes its suit by kind: star and hex = ♠, grape and knight = ♥, bee and atlas = ♣, seahorse and dortmund = ♦.
+
+The Wizard diagram with label 1 = ♥ is exactly "hearts are trump", so a flipped grape Wizard plays like the old game, without the dealer choosing.
+
+The page draws the round's diagram in the middle of the table. During a trick, the led suit has a ring around it.
 
 ---
 
@@ -98,29 +155,39 @@ In the final round there is no trump suit. The super trump is flipped from the r
 
 ### Following Suit
 
-Players must follow the led suit if they have it. Wizards and Jesters may always be played regardless of hand.
+You must follow the led suit if you can. Wizards and Jesters can always be played.
 
 ### Leading a Trick
 
 - The first normal card played sets the led suit
-- A Wizard played before any normal card cancels the led suit — no one needs to follow suit
-- Jesters played before any normal card or Wizard do not set the suit
+- A Wizard played before any normal card cancels the led suit: no one needs to follow suit
+- Jesters played before any normal card or Wizard don't set the suit
 
 ### Who Wins
 
-Priority order (highest wins):
+In this order:
 
-1. **Super trump** — the exact super trump card beats everything, including Wizards (but must still follow suit if a suit has been led and the super trump is a normal card of a different suit — in that case it can only be played if you have no cards of the led suit)
-2. **Wizards** — first Wizard played wins (unless super trump is in the trick)
-3. **Trump suit** — highest trump card wins (if no Wizard or super trump)
-4. **Led suit** — highest card of the led suit wins (if no trump played)
-5. **All Jesters** — if every card in the trick is a Jester, the last Jester played wins
+1. **Super trump:** beats everything, including Wizards. If more than one super trump is played in a trick, the **last** one played wins (see Super Trump)
+2. **Wizards:** the first Wizard played wins
+3. **All Jesters:** if every card in the trick is a Jester, the **first** Jester played wins
+4. **Suits:** otherwise only the **led suit and the suits above it** can win. A suit that isn't above the led suit can never win the trick, however high the card.
+   - If no card of a suit above the led suit was played, the highest card of the led suit wins
+   - Otherwise, look at the higher suits that were played and keep the top ones (those with no other played suit above them). If there is one, its highest card wins. If there are several, they don't beat each other, so the **highest value** among them wins
+   - A tie (same value, including the two copies of a card) goes to the card played first
 
-**Duplicate cards:** since the deck is doubled, two identical cards can appear in the same trick. The first one played wins.
+**Examples** (5♠ flipped: ♠ > ♦ and ♥ > ♦, ♣ on its own):
+- ♦ led: K♦, Q♣, 9♦, 3♥ → clubs aren't above diamonds, so Q♣ can't win; **3♥ wins**
+- ♣ led: 4♣, A♠, 7♣, 9♥ → nothing is above clubs; **7♣ wins**
+
+With 4♠ flipped (♠ > ♣ > ♦ and ♥ > ♦), ♦ led: 7♦, 3♥, K♣, 2♠ → 3♥ is winning, K♣ takes over (higher value, and ♣ and ♥ don't beat each other), 2♠ knocks out K♣ (♠ is above ♣) but loses to 3♥ on value → **3♥ wins**.
+
+Once the last card of a trick is down, the winning card lights up and one line explains why (for example "Ana won with 3♥: ♥ is above ♦"). Until then the page doesn't say who is winning.
 
 ### Forced Ace of Hearts
 
-If the King of Hearts is currently winning a trick and you hold the Ace of Hearts and it is a legal play, you are **forced** to play it. The queue rule (see below) takes priority over this — if your queue card is also a legal play, you must play your queue card instead.
+If the King of Hearts is currently winning the trick and you hold the Ace of Hearts as a legal play, you **must** play it. The queue rule (see below) comes first: if your front queued card is a legal play, you play that instead.
+
+On your turn, the cards you may play are raised and the others are dimmed, so a forced card is the only one raised.
 
 ---
 
@@ -128,60 +195,84 @@ If the King of Hearts is currently winning a trick and you hold the Ace of Heart
 
 ### Super Trump
 
-The flipped card at the start of each round is the super trump. It beats everything in the trick. The super trump carries a special interaction with the Toggle (see below).
+The card flipped at the start of each round is the super trump. It beats everything in the trick, and it is **never** a dishonorable steal.
 
-### Toggle Mechanic
+A card counts as the super trump if it was the super trump **when it was played**, and it keeps that power for the rest of the trick. If a later card in the same trick is the super trump by then, that later card wins: the last super trump played wins.
 
-The toggle starts **OFF** at the beginning of the game and persists across all rounds including into Stage 2.
+What happens after the super trump is played depends on the toggles (next section):
+- **No active toggle** (or a total that is a multiple of 8): the super trump is **used up** after its first copy is played. For the rest of the round there is no super trump, and the other copy is an ordinary card, including for the steal rule's "four lowest"
+- **Active toggles:** the super trump **moves** each time it is played (see Toggles)
 
-The toggle flips state (OFF→ON or ON→OFF) whenever the flipped trump card's rank equals the round number:
-- Jester = rank 1
-- Normal cards = face value (2–14)
-- Ace = rank 14
-- Wizard = rank 15
+Beside your hand, the page shows the super trump and the **next** super trump (the card it moves to the next time it's played), or "None" when it will be used up.
 
-**When the toggle is ON**, the super trump cycles to a new card each time the current super trump is played in a trick. Cycling happens immediately mid-trick — later cards in the same trick can benefit from the new super trump.
+### Toggles
 
-In Stage 1, the super trump cycles through **suits** (value stays the same):
-- Normal cards: ♠ → ♥ → ♣ → ♦ → ♠ → …
-- Wizards: star → grape → bee → seahorse → star → …
-- Jesters: hex → knight → atlas → dortmund → hex → …
+Each toggle has a number k (1-toggle, 2-toggle, …) and is ON or OFF. All toggles start OFF and keep their state from round to round, into Дразів.
 
-If two players both play the super trump in the same trick (because it cycled mid-trick), the **last** super trump played wins.
+**Switching:** let d be the flipped card's rank and n the round number. If d divides n, the **(n ÷ d)-toggle** switches (OFF → ON or ON → OFF).
+
+**Active toggles:** an ON k-toggle is active in round n only if k divides n. The active toggles add up to one total, **s**. For example, with the 2- and 3-toggles ON: round 6 → s = 5, round 7 → no toggle, round 8 → s = 2. A toggle that was just switched ON in round n is always active in round n.
+
+**Moving:** each time the super trump is played, it moves **s steps** around a circle of 8: the four suits, with both copies of each card. The suits go ♠ → ♥ → ♣ → ♦ (Wizards star → grape → bee → seahorse; Jesters hex → knight → atlas → dortmund). It moves straight away, so a later card in the same trick can already be the new super trump.
+- s = 1: the next suit; going round twice covers both copies of each card
+- s = 4 (or 4 more than a multiple of 8): the **other copy of the same card** becomes the super trump. If it's played later in the same trick, it beats the first copy
+- s = 8, 16, …: like no toggle: used up after one copy
+
+The page shows the toggles that can act this round (the divisors of the round number), with the active ones lit.
+
+### Tensoring
+
+When the winning super trump beats an earlier Wizard (or, if there's no Wizard before it, an earlier super trump) in the same trick, the player of the super trump **tensors** that player. It's announced in the event log.
 
 ### Dishonorable Steal
 
-A dishonorable steal is triggered when all of the following apply:
-- The led suit is not trump
-- The currently winning card is not trump, not a Wizard, and not the super trump
-- You play one of the **4 lowest trump cards** (excluding the super trump) — **Variant 1**
-- Or: the Ace of the led suit is currently winning and you play the **5th lowest trump** — **Variant 2**
+A card is a dishonorable steal when all of these apply:
+- Its suit is **exactly one above** the led suit: joined to it directly by a line in the diagram. If several suits are directly above the led suit, any of them counts. A suit two steps above doesn't
+- It is low: one of the **4 lowest** cards of its suit (skipping the current super trump), or the **5th lowest** if the Ace of the led suit is currently winning
+- The **led suit is still winning** (not a Wizard, not a super trump, not a card of a suit above it)
+- It is not the super trump
 
-The steal stat is recorded any time the qualifying trump is played in the qualifying situation, whether or not you win the trick. If you **win** the trick, you must also queue a card (see Queue Mechanic).
+A steal is announced the moment it's played (a "dishonorable steal" tag on the card and a line in the event log), and it counts in the statistics whether or not you win the trick. If you **win** the trick with it, from any position in the trick, you must queue a card (see Queues).
 
-### Queue Mechanic
+**Examples:** with the King diagram and ♠ as label 1 (♠ > ♥ > ♣ > ♦), when K♦ is led, 2♣ is a steal; a following 2♥ wins the trick but isn't a steal, because hearts are two steps above diamonds. With 5♠ flipped and ♦ led (10♦, 2♠, 2♥, J♦): 2♠ is a steal (the four lowest spades are 2, 3, 4 and 6, skipping the 5♠ super trump); 2♥ isn't, because spades are already winning; the two 2s tie and the first one played, **2♠, wins**.
 
-A queued card stays in your hand but is visible to all other players on their nameplates. On your turn, if your front queued card is a valid play, you are **forced** to play it. If it is not valid (wrong suit when you must follow), you play normally. Multiple cards can be queued and are played FIFO.
+### Queues
 
-**When you queue a card after a dishonorable steal**, if you have 2 or fewer cards remaining in hand after the steal, the queue is **deferred** to the next round. At the start of the next round, before bidding, a random card from your new hand is automatically assigned as your queue card. You can see which card was chosen during bidding, but it is only revealed to other players after all bids are placed.
+**Queueing after a steal:** if there are **more than 2 tricks left** in the round (cards that are already queued count, since they are still tricks to play) and you have a card that isn't queued yet, you choose a card to queue right away. Otherwise the queue is **deferred** to the next round.
 
-**Leading after a steal:** immediately after choosing your queue card, you lead the next trick and may play any card except the queued card itself.
+**Queued cards** stay in your hand. Everyone sees them as small locked cards with a coral border next to your seat; in your hand they have a **🔒 Queued** ribbon (numbered if you have several). Queues are first in, first out: on your turn, if your front queued card is a legal play, you **must** play it. If it isn't (you have to follow suit with another card), you play normally.
+
+**Just queued:** you can't **lead** a card you've just queued; you lead another card instead (when you lead, any card is legal, so there's always another one). This covers the trick you lead right after a steal, and the first trick of a round if you lead it after your deferred card is revealed. After you've played one card, the restriction is over. When you're **following**, the normal queue rule applies: the card is forced if it's legal. An older queued card in front of it is forced as usual, even when you lead.
+
+**Deferred queue:** before bidding in the next round, a random card from your new hand is chosen. Only you can see it during bidding (🎲 Hidden queue). When bidding is over it's revealed and goes to the back of your queue. It counts as just queued, so if you lead the first trick, you lead another card.
+
+Queues never carry into Дразів, which has no queue.
+
+### Fainting
+
+- At the end of each round, every player who **missed their bid faints** (😵)
+- Fainting is a status: a fainted player **stays fainted**, even after hitting later bids, until **every** player has fainted. Then everyone wakes up at the end of that round (🌅). Earlier faints count: if Ana faints in round 2 and everyone else misses in round 5, everyone wakes up at the end of round 5
+- Fainted players keep playing and scoring, and can be the target
+- Fainting decides the Stage 1 ranking (see Stage 1 — Scoring): **only a player who isn't fainted can win Stage 1**
+- Fainting is separate from the 330 death below, and doesn't affect titles or Дразів
 
 ### 330 Death
 
-- A player whose score reaches exactly 330 **dies** — they are marked dead and will finish last if still dead at game end
-- A dead player who reaches 330 again is **revived** — the dealer resets their score manually
-- Players can die and be revived multiple times
-- Dead players are shown with a 💀 marker; revived players (once alive again) with a 🌙 marker
+- A player whose score reaches exactly 330 **dies** (💀). Dead players keep playing and scoring
+- A dead player who reaches exactly 330 again is **revived** automatically. Their new score is **330 + the furthest their score got from 330 while dead + 20 for each missed bid while dead** (the round that revives them counts too)
+- Players can die and be revived any number of times
+- Revived players are shown with a 🌙 marker
 
-### Target Mechanic
+### Target
 
-At the start of each round, one player is randomly chosen as the target, weighted by score — higher score means more likely to be chosen. Eligibility rules:
-- Score must be ≥ 0 (negative scores are ineligible)
-- Cannot be target more than 2 consecutive rounds
-- Cannot be target the round immediately after failing as a target
+At the start of each round, one player is chosen as the target, at random but weighted by score (a higher score makes it more likely). The target is shown with a 🎯 marker. It has no effect on scoring; it's there for social pressure.
 
-The target is shown with a 🎯 marker. There is no mechanical effect — it is for social pressure only.
+Who can be the target:
+- Round 1: everyone (with all scores at 0, everyone has the same chance)
+- Later rounds: only players with a **positive** score; dead and fainted players can be targeted too
+- Nobody can be the target more than 2 rounds in a row
+- A player who missed their bid as target can't be the target in the very next round
+- If nobody qualifies, there is no target that round
 
 ---
 
@@ -190,65 +281,79 @@ The target is shown with a 🎯 marker. There is no mechanical effect — it is 
 | Result | Points |
 |--------|--------|
 | Hit bid exactly | +20 + (10 × tricks won) |
-| Miss bid | −10 × \|bid − tricks won\| |
-| Hit exactly 330 | Death |
-| Hit 330 while dead | Revival |
+| Miss bid | −10 × \|bid − tricks won\|, and you faint |
+| Score reaches exactly 330 | Death |
+| Score reaches exactly 330 while dead | Revival |
 
-At game end, dead players finish last regardless of score. Tied scores are broken by a card draw — each tied player draws one card from a fresh deck; highest card wins. Tiebreak: suit rank ♠>♥>♣>♦; normal cards beat Wizards and Jesters.
+**End of Stage 1 ranking,** from the top:
+1. Not fainted and alive
+2. Not fainted and dead
+3. Fainted and alive
+4. Fainted and dead
+
+Within each group, the higher score ranks first. Tied scores are broken by a card draw from a fresh deck (see Seating Draw for the card order); the drawn cards are shown on the results screen. Since everyone wakes up when everyone has fainted, at least one player is always not fainted, and the winner comes from the top groups.
 
 ---
 
 ## Stage 2 — Дразів
 
-After Stage 1, the host may choose to play Stage 2. The Stage 1 winner becomes the dealer and chooses **n** — the number of cards per player (minimum 1, maximum floor(60 / players)).
+After Stage 1, the host chooses whether to play Stage 2. The Stage 1 winner becomes the dealer and chooses **n**, the number of cards per player: at least 1 and at most 59 ÷ players (rounded down), because one card must stay in the deck to flip.
+
+Stage 2 uses a single 60-card deck, so there are no duplicate cards. There are no suit diagrams in Дразів.
 
 ### Setup
 
-One card is flipped from a fresh standard deck to determine the **trump value** (not suit — any card of this value is trump):
+One card is flipped to decide the **trump value** (a value, not a suit: every card of that value is trump):
 - Normal card flipped → that value is trump
-- Jester flipped → dealer chooses the trump value
+- Jester flipped → the dealer chooses the trump value (2 to Ace)
 - Wizard flipped → no trump value this round
 
-**Super trump in Stage 2:** the card that was flipped in the final round of Stage 1 carries over as the Stage 2 super trump. It behaves the same as in Stage 1 — beats everything — and is shown as a small card in the right panel alongside the trump value card.
+**Super trump in Stage 2:** the card that was flipped in the final round of Stage 1, even if it moved or was used up during that round. It beats everything, as in Stage 1. The Дразів trump card and trump value are separate from it.
 
-The toggle state also carries over from Stage 1 into Stage 2.
+**Toggles in Stage 2:** the toggles keep their state from Stage 1. Дразів counts as round n (the number of cards each player got): the ON toggles that divide n are active, and they add up to s. The Дразів flip doesn't switch any toggle.
+
+The Wizard and Jester counters start again from zero, and the card flipped for Stage 2 counts.
 
 ### Bidding
 
-The dealer bids first, then counter-clockwise. Any bid from 0 to n is allowed. If the total of all bids would equal n after the last bid, the dealer must adjust their bid by ±1 — the interface shows only the valid direction.
+The dealer bids first, then play goes counter-clockwise. Any bid from 0 to n is allowed. If the bids add up to exactly n after the last bid, the dealer must change their bid by ±1. The page only shows the directions that are possible.
 
 ### Leading
 
-- Total bids < n → dealer leads the first trick
-- Total bids > n → player to dealer's right (counter-clockwise) leads the first trick
+- Total bids < n → the dealer leads the first trick
+- Total bids > n → the player to the dealer's right (next counter-clockwise) leads the first trick
 
-### Trick-Taking
+Play goes counter-clockwise. The winner of each trick leads the next one.
 
-Players must follow the **led value** if they can. Wizards and Jesters may always be played.
+### Following
 
-**Value groups (weakest to strongest):**
-1. J / Q / K / A (11–14)
-2. 10
-3. 2–9
-4. Trump value (strongest)
+You must follow the **led value** if you can. Wizards and Jesters can always be played.
+- The first normal card played sets the led value
+- A Jester played before any normal card cancels the led value: no one needs to follow
+- Wizards don't set or cancel the led value
 
-Within a group: the led value beats all other values in that group. Among cards that are not the led value, suit rank (♠>♥>♣>♦) determines the winner. Ties go to the first played.
+### Who Wins
 
-**Super trump** beats everything — same rules as Stage 1. If the toggle is ON, the super trump cycles downward by **value** each time it is played (suit stays fixed):
+1. **Super trump:** beats everything; if more than one is played, the last one wins (same as Stage 1)
+2. **Jesters:** if there is a Jester in the trick, the **last** Jester played wins, even against normal cards and the trump value (only a super trump beats it)
+3. **Wizards** lose to everything. If every card in the trick is a Wizard, the last Wizard wins
+4. **Normal cards** are compared by value group. From strongest to weakest:
+   1. Trump value
+   2. 2–9
+   3. 10
+   4. J / Q / K / A (11–14)
+
+   The strongest group in the trick wins. Within that group, a card of the led value beats the other values; otherwise suit order (♠ > ♥ > ♣ > ♦) decides.
+
+**Super trump moving:** each time the super trump is played, it moves **s steps down by value** (the suit stays the same) around this circle of 15 cards:
 
 A → K → Q → J → 10 → 9 → 8 → 7 → 6 → 5 → 4 → 3 → 2 → Jester → Wizard → A → …
 
-When cycling from a normal card to a Jester or Wizard, the suit maps by position (♠→hex/star, ♥→knight/grape, ♣→atlas/bee, ♦→dortmund/seahorse). When cycling from Wizard back to Ace, the wizard suit maps back to the corresponding normal suit.
-
-**Jesters** beat everything — the last Jester played wins if multiple Jesters are in the trick.
-
-**Wizards** lose to everything — the last Wizard wins only if all cards in the trick are Wizards.
-
-Play goes counter-clockwise. The winner of each trick leads the next.
+With no active toggle (or s a multiple of 15), it's used up once played. When it moves from a normal card to a Jester or a Wizard, the suit maps by position (♠→hex/star, ♥→knight/grape, ♣→atlas/bee, ♦→dortmund/seahorse), and back again from a Wizard to an Ace. The Jester and Wizard it moves to are real cards, so whoever holds that card next holds the super trump.
 
 ### Stage 2 Scoring
 
-Same formula as Stage 1: hit bid exactly → +20 + (10 × tricks won). Miss → −10 × |bid − tricks won|.
+Same formula as Stage 1: hit your bid exactly → +20 + (10 × tricks won). Miss → −10 × |bid − tricks won|. Nobody faints in Дразів.
 
 ---
 
@@ -256,53 +361,135 @@ Same formula as Stage 1: hit bid exactly → +20 + (10 × tricks won). Miss → 
 
 **Final score = Stage 1 score × Stage 2 score**
 
-Players are ranked by category first, then by score within category:
+Players are ranked by category first, then by final score within the category:
 
-| Category | Condition |
-|----------|-----------|
-| Positive (best) | Both scores positive |
-| Zero | Either score is zero |
-| Negative | One score is negative |
-| Double negative (worst) | Both scores negative |
+| Category | Condition | Shown as |
+|----------|-----------|----------|
+| Positive (best) | Both scores positive | 600 |
+| Zero | Either score is zero, so the final score is 0 | 0, "zero" |
+| Negative | One score positive, the other negative | −600, "one negative" |
+| Double negative (worst) | Both scores negative | 600, "two negatives" |
 
-Ties are broken by card draw.
+A final score of 0 beats every negative and double-negative result. Ties are broken by a card draw (same card order as the seating draw).
 
 ### Titles
 
 | Condition | Title |
 |-----------|-------|
-| Stage 1 winner + final score winner, never died | Wizard + Дразів |
-| Stage 1 winner + final score winner, died and revived | Super Wizard + Супер Дразів |
-| Stage 1 winner, not final score winner | Wizard (or Super Wizard if revived) |
-| Final score winner, not Stage 1 winner, never died or revived | Jester |
-| Final score winner, not Stage 1 winner, died without revival | Super Jester |
+| Stage 1 winner and final winner, never died | Wizard + Дразів |
+| Stage 1 winner and final winner, died at some point | Super Wizard + Супер Дразів |
+| Stage 1 winner, not the final winner | Wizard (Super Wizard if they ever died) |
+| Final winner, not the Stage 1 winner | Jester (Super Jester if they died and were never revived) |
+
+Titles depend only on the 330 death, not on fainting.
 
 ---
 
 ## Statistics
 
-A 📊 button (visible during the game) tracks per-player stats across both stages:
-- **Fails** — rounds where the bid was missed
-- **Wizards dealt** — Wizards played from hand
-- **Jesters dealt** — Jesters played from hand
-- **Super trumps dealt** — super trump cards played
-- **Queues** — cards queued (including deferred)
-- **Dishonorable steals** — qualifying trump plays in qualifying situations
-- **Times targeted** — rounds selected as target
-- **Target fails** — rounds where the player was target and missed their bid
+The **Statistics** button (top bar; on phones in the ⋯ menu) shows, for both stages:
+- **Missed bids:** rounds where the bid was missed
+- **Faints:** times the player fainted
+- **Wizards / Jesters:** Wizards and Jesters played from hand
+- **Super trumps:** super trump cards played
+- **Steals:** dishonorable steals played
+- **Queues:** cards queued (including deferred ones)
+- **Targeted:** rounds as the target
+- **Missed as target:** rounds as the target where the bid was missed
+- **Toggles:** every toggle that has been switched, whether it's ON now, and how many rounds it was active (Дразів included)
 
 ### Wizard & Jester Counters
 
-The left panel always shows counters for each Wizard and Jester suit. Since the deck is doubled, up to 2 distinct copies of each suit can appear. The **confirmed distinct** counter increments when two copies of the same suit are seen in the same round. The **this round** counter resets each round. Both counters reset at the start of Stage 2.
+Below the standings, "Confirmed so far" shows how many **different** Wizards and Jesters have been confirmed: each counter goes from 0 to 8 (4 kinds, 2 copies each).
+- A kind counts once when it is first played
+- Its second copy is only confirmed when both copies are seen **in the same round**. Seeing the same kind once in two different rounds doesn't prove there are two of them
+- In Stage 1 the flipped card doesn't count, because it comes from a separate deck. In Дразів the flipped card counts
+- The counters start again from zero when Дразів begins
 
 ---
 
-## UI Guide
+## Interface Guide
 
-- **Left panel** — scores, Wizard counters, Jester counters, event log & chat
-- **Center** — oval table with player nameplates around it. You are always at the bottom. Played cards appear near the player who played them; the leading card is marked with a **led** badge.
-- **Right panel** — trump suit/value, super trump, flipped card(s), toggle state, bids & tricks per player, over/under tally
-- **Active player** glows gold during play (not during bidding)
-- **Queue cards** are shown on the player's nameplate (e.g. 🔒 7♠)
-- **Light/dark mode** toggle button is in the top-right corner on all screens — each player's preference is saved locally and does not affect others
-- End-of-game result screens can be minimized to a pill at the bottom-right so you can check statistics before leaving
+**Table.** You are always at the bottom; play goes clockwise in Stage 1 and counter-clockwise in Дразів. Each seat shows the player's name, a dealer button (D), status markers (😵 fainted, 💀 dead, 🌙 revived, 🎯 target, offline), and this round's bid as dots that fill in as tricks are won (red when over the bid). The player whose turn it is glows.
+
+**Middle of the table.** In Stage 1, the round's suit diagram; the led suit gets a ring during a trick. In Дразів, the trump card and trump value.
+
+**Trick.** Cards land in front of the player who played them. The first card is marked **led**, and a steal is tagged **dishonorable steal** the moment it's played. Nothing else is shown until the last card is down; then the winning card lights up and the explanation appears.
+
+**Queues.** A queued card shows as a small locked card with a coral border next to its owner's seat ("queued"); a hidden deferred card shows face down. In your own hand, queued cards have a 🔒 Queued ribbon and a coral glow, and your hidden deferred card has a 🎲 Hidden queue ribbon.
+
+**Your hand.** On your turn the cards you may play are raised and the rest are dimmed; click (or tap, or Tab and Enter) to play. The prompt beside it only says "Your turn" or whose turn it is. Bids are buttons; the dealer's forbidden bid is crossed out. Very big hands overlap and can scroll sideways.
+
+**Beside your hand.** The super trump and the next super trump ("None" if it will be used up; greyed out once used), the toggles that can act this round with the active ones lit, and the bid total ("1 over: 13 bid for 12 tricks").
+
+**Right panel.** Standings in the order of the end-of-Stage-1 ranking, with statuses; the confirmed Wizard and Jester counts; the game log and the chat in tabs (a badge counts unread messages). The log follows new events only while you're scrolled to the bottom.
+
+**Results.** Round results, the Stage 1 ranking and the final results appear over the table. **Look at the table** hides them; **Show results** brings them back.
+
+**Phones.** At the top, a strip with the super trump, the suit diagram, the toggles, the next super trump and the bid total; then the seats in a grid, the trick in a row, and Standings / Log / Chat tabs. Your hand stays fixed at the bottom of the screen.
+
+**Light and dark mode:** the ☾ / ☀ button (top right; on phones in the ⋯ menu). Each player's choice is saved on their own device.
+
+---
+
+## Changes in version 1.2
+
+### New rules
+- **Fresh-deck flip:** every round's card is flipped from a fresh, full deck. Both copies of the super trump can be in play; with no active toggle the first copy played is the super trump and then it's used up. The final round always has a super trump. The flip no longer counts toward the Wizard and Jester counters (the Дразів flip still does).
+- **Suit order:** the trump suit is replaced by the 15 suit diagrams, picked by the flipped card's rank and labelled from its suit. Only the led suit and suits above it can win; several top suits are decided by value. The dealer no longer chooses a trump suit when a Wizard is flipped, and a flipped Jester no longer means "no trump".
+- **Dishonorable steal** follows the diagrams: a low card of a suit exactly one above the led suit, while the led suit is winning.
+- **Multiple toggles:** the (n ÷ d)-toggle switches when the flipped rank d divides the round number n; active toggles add up and move the super trump that many steps (4 steps: the other copy of the same card). The same toggles work in Дразів with n = cards per player.
+- **Fainting:** missing a bid makes you faint until everyone has fainted; only a player who isn't fainted can win Stage 1.
+
+### New interface
+- A redesigned table on a star chart, with the suit diagram in the middle, cards that land in front of their players, the led card and steals tagged, and a one-line explanation of who won each trick.
+- Queued cards are much easier to see, on the seats and in your hand.
+- The super trump, the next super trump, the toggles and the bid total sit beside your hand.
+- New lobby, waiting room (type the number of rounds), seating draw, results, Дразів screens, statistics (faints and toggles added) and a short rules sheet; light mode throughout; a phone layout with the hand fixed at the bottom.
+
+---
+
+## Changes in version 1.1
+
+### Rules fixes
+- A dishonorable steal now makes its winner queue a card from **any position** in the trick. Before, it only did when the stealer happened to play last.
+- A refused card no longer locks you out. Before, after one card was refused, your legal card could be refused too and the trick got stuck.
+- A card that is already queued can't be queued again. Before, the same card could be queued twice and then came back as an extra card in the next round's hand.
+- Deferred queue: the card is now chosen at random **before bidding**, only its owner sees it until bidding ends, and it's revealed and queued afterwards. Before, the hidden card was sent to every player's browser (and written to the server log).
+- You can't lead a card you've just queued (right after a steal, or on the first trick after your deferred card is revealed). When following, the normal queue rule applies.
+- "Tricks left" counts queued cards. If every remaining card is already queued, the queue is deferred.
+- The last super trump played wins, and a super trump keeps its power after the toggle moves on. Tensoring is now detected when a super trump beats an earlier super trump after cycling, and a trump card is no longer wrongly called a steal when an earlier (since-cycled) super trump is winning.
+- The super trump is never a dishonorable steal.
+- Forced Ace of Hearts: only forced when the King of Hearts is really winning the trick (the page used to ignore trump, super trump and the led suit).
+- Targets need a positive score (except in round 1), and "missed as target" only blocks the next round.
+- The Wizard and Jester counters count the flipped card every round, including the final round. *(Changed again in 1.2: Stage 1 flips no longer count.)*
+- Final ranking: if either stage score is zero, the final score is 0 and ranks as Zero, above every negative and double-negative result. Before, 0 with a negative score ranked as Negative.
+
+### Дразів fixes
+- When a Jester is flipped, the dealer now gets the trump-value buttons. Before, the game got stuck.
+- Super trump cycling past 2 now becomes a real Jester and then a real Wizard. Before, the cycled card didn't match any real card, so the cycle stopped working.
+- The Stage 2 super trump is the card flipped in the final round of Stage 1, even if the toggle moved it.
+- Maximum n is 59 ÷ players, so a card is always left to flip. The dealer sees an error message for a number that's too big.
+- The statistics window keeps updating during Дразів.
+
+### Reliability and security
+- Bad or unexpected messages can no longer crash the server. Before, joining without a room code crashed the whole server and ended every game.
+- The server checks every move before changing anything and works out which cards each player may click, so the page and the server always agree.
+- Card ids are random and shuffles use a cryptographically strong random generator, so hidden cards can't be guessed.
+- Names are trimmed, limited to 20 characters and must be unique in a room; chat messages are limited to 120 characters; room codes are 5 letters and never repeat an active room.
+- Empty rooms are cleaned up, and players see a notice if the server restarts.
+- Removed unused code: an old tiebreaker screen, client-side copies of the rules, and debug logs.
+
+### Reconnecting, layout and screens
+- Refresh, new tab and other-device rejoining (see Reconnecting); offline players are marked; the host role passes on while the creator is offline.
+- Phone and tablet layouts.
+- The last round's results are shown on the end screens, and the status line shows who won each trick.
+- The header shows Дразів during Stage 2; Enter submits the lobby forms; a favicon; small display fixes.
+- No hard refresh needed after a redeploy; `/healthz` for health checks.
+
+### README corrections
+- Stage 1 all-Jester tricks go to the first Jester (the old text said the last).
+- Revival is automatic, with the score formula above (the old text said the dealer resets it by hand).
+- Stage 2 maximum n is 59 ÷ players (the old text said 60 ÷ players).
+- Tie-break draws use the seating order: Wizards beat Aces, Aces beat Kings, and so on down to Jesters (the old text said normal cards beat Wizards and Jesters).
+- Railway's address is railway.com.

@@ -1,6 +1,6 @@
 {
   "name": "wizard-card-game",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Custom Wizard card game multiplayer",
   "main": "server.js",
   "scripts": {
@@ -11,6 +11,6 @@
     "socket.io": "^4.6.1"
   },
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=18"
   }
 }
