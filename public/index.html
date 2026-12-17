@@ -63,7 +63,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .card .ix i{font-style:normal;font-size:calc(var(--w)*.2)}
 .card .ix.br{top:auto;left:auto;bottom:calc(var(--w)*.07);right:calc(var(--w)*.09);transform:rotate(180deg)}
 .card .face{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(var(--w)*.5);line-height:1}
-.card .face.letter{font-weight:700;font-size:calc(var(--w)*.46)}
+.card.ace .face{font-size:calc(var(--w)*.68)}
 .card.wizard{background:radial-gradient(circle at 50% 38%,#4A3A9A,#2A2064 70%);color:var(--ivory)}
 .card.jester{background:radial-gradient(circle at 50% 38%,#7A4A14,#3E2408 72%);color:#FFE9C9}
 .card.wizard .ix{color:#D7CCFF}
@@ -84,6 +84,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
   background:radial-gradient(ellipse at 50% 30%,var(--chart-2),var(--ink) 70%)}
 .wordmark{font-family:var(--serif);font-style:italic;color:var(--brass);font-size:clamp(46px,9vw,76px);line-height:1;text-align:center}
 .tagline{color:var(--muted);text-align:center;margin-top:8px}
+.lobby-wrap{width:min(440px,100%)}
 .panel{width:min(440px,100%);margin-top:30px;background:var(--sheet);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 24px 60px rgba(3,6,24,.35)}
 .seg{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--ink);margin-bottom:18px}
 .seg button{flex:1;padding:9px;border-radius:9px;color:var(--muted);font-weight:500}
@@ -185,6 +186,17 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .play.win .card{box-shadow:0 0 0 3px var(--brass),0 0 34px rgba(226,187,94,.55),0 10px 22px rgba(3,6,24,.45)}
 .sky{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1;display:flex;flex-direction:column;align-items:center;gap:6px}
 .sky svg{display:block;overflow:visible;width:clamp(140px,18vh,200px);height:auto}
+/* your bid (and other choices) sit in the middle of the table, under the suit diagram */
+.choice{margin-top:12px;padding:12px 18px 15px;border-radius:16px;background:rgba(14,19,48,.9);border:1px solid rgba(226,187,94,.6);
+  box-shadow:0 0 0 4px rgba(226,187,94,.08),0 16px 36px rgba(3,6,24,.5);text-align:center;width:max-content;max-width:min(460px,52vw)}
+[data-theme="light"] .choice{background:rgba(246,248,255,.96)}
+.choice h2{font-family:var(--serif);font-weight:700;font-size:23px;color:var(--brass-text);line-height:1.2}
+.choice p{color:var(--muted);font-size:13.5px;margin-top:2px}
+.choice .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:10px}
+.choice .chip{min-width:44px;height:44px;font-size:17px}
+.choice .row{justify-content:center;margin-top:10px}
+.crowded .choice{max-width:min(340px,42vw)}
+.crowded .choice .chip{min-width:40px;height:40px;font-size:16px}
 .sky .tv{font-family:var(--serif);font-size:15px;color:var(--muted);text-align:center}
 .sky .tv b{display:block;font-size:30px;color:var(--text)}
 .edge{stroke:rgba(112,131,198,.6);stroke-width:1.5}
@@ -356,6 +368,7 @@ table.t th{white-space:nowrap}
     background:radial-gradient(ellipse at 50% 0%,var(--chart-2),transparent 75%);min-height:128px}
   .p-trick .play{position:static;transform:none;display:flex;flex-direction:column;align-items:center;gap:4px}
   .p-trick .tagrow{height:17px;display:flex;gap:3px;align-items:flex-end}
+  .p-trick .choice{margin:0;width:100%;max-width:none}
   .p-trick .card{--w:50px}
   .p-trick .slot{--tw:50px;font-size:10.5px}
   .p-trick .nm{font-size:11.5px;color:var(--muted);white-space:nowrap;max-width:64px;overflow:hidden;text-overflow:ellipsis}
@@ -398,9 +411,8 @@ table.t th{white-space:nowrap}
 
 <!-- ══ Lobby ══ -->
 <section class="screen" id="screen-lobby">
-  <div class="stage-bg"><div>
+  <div class="stage-bg"><div class="lobby-wrap">
     <div class="wordmark">Wizard 330</div>
-    <p class="tagline">and Дразів</p>
     <div class="panel">
       <div class="seg" role="tablist"><button class="on" data-tab="create" id="tab-create-btn">Create a room</button><button data-tab="join" id="tab-join-btn">Join a room</button></div>
       <form id="form-create" autocomplete="off">
@@ -567,9 +579,9 @@ function cardHTML(c, opts = {}) {
     return `<div class="card ${wiz ? 'wizard' : 'jester'} ${opts.cls || ''}" title="${esc(cardName(c))}">${ix}<div class="face"><b>${wiz ? '✦' : '◇'}</b><span>${wiz ? 'Wizard' : 'Jester'}</span>${small ? '' : `<small>${wiz ? WIZ_NAME[c.suit] : JES_NAME[c.suit]}</small>`}</div>${small ? '' : `<div class="ix br">${code}</div>`}</div>`;
   }
   const v = valLabel(c.value);
-  const face = c.value > 10 ? `<div class="face letter">${v}</div>` : `<div class="face">${SUIT[c.suit]}${VS}</div>`;
+  const face = `<div class="face">${SUIT[c.suit]}${VS}</div>`; // every card shows its suit in the middle
   const corner = `<div class="ix">${v}<i>${SUIT[c.suit]}${VS}</i></div>`;
-  return `<div class="card${isRed(c.suit) ? ' red' : ''} ${opts.cls || ''}" title="${esc(cardName(c))}">${corner}${face}${small ? '' : `<div class="ix br">${v}<i>${SUIT[c.suit]}${VS}</i></div>`}</div>`;
+  return `<div class="card${isRed(c.suit) ? ' red' : ''}${c.value === 14 ? ' ace' : ''} ${opts.cls || ''}" title="${esc(cardName(c))}">${corner}${face}${small ? '' : `<div class="ix br">${v}<i>${SUIT[c.suit]}${VS}</i></div>`}</div>`;
 }
 function miniQ(c) {
   if (!c) return `<div class="qcard hid"><span class="lock">🎲</span>?</div>`;
@@ -842,7 +854,8 @@ function renderTable(v) {
     for (let i = 0; i < n; i++) if (!played.has(i)) { const [x, y] = slotPos(i); slots += `<div class="play" style="--x:${x}%;--y:${y}%"><div class="slot">${i === me ? 'your card' : nameOf(i)}</div></div>`; }
   }
   $('table').classList.toggle('crowded', n >= 6);
-  $('table-items').innerHTML = seats + slots + plays + `<div class="sky">${skyContent(v, false)}</div>`;
+  const choice = choiceHTML(v);
+  $('table-items').innerHTML = seats + slots + plays + `<div class="sky">${skyContent(v, false)}${choice !== null ? `<div class="choice">${choice}</div>` : ''}</div>`;
   // slide newly played cards from their player's seat to the table
   const arriving = [...document.querySelectorAll('#table-items .play.arriving')];
   if (arriving.length) requestAnimationFrame(() => requestAnimationFrame(() => arriving.forEach(el => {
@@ -874,17 +887,34 @@ function bidControls(max, forbidden, act) {
     <button class="btn" data-act="${act}" data-v="big" ${ui.bigBid === forbidden ? 'disabled' : ''}>Bid</button></div>`;
 }
 
-function promptHTML(v) {
+// What you have to choose right now (your bid, the Дразів trump value, the dealer's bid change), or null
+function choiceHTML(v) {
   const st = S.state;
   const key = `${st}-${S.currentRound}-${S.s2N}`;
   if (key !== ui.bidKey) { ui.bidKey = key; ui.bigBid = 0; } // a fresh bid starts at 0
+  if (st === 'bidding' && v.current === me) {
+    const others = Object.entries(S.bids).filter(([i]) => +i !== me).reduce((a, [, b]) => a + b, 0);
+    const forbidden = me === S.dealerIndex ? S.currentRound - others : -1;
+    return `<h2>Your bid</h2>${bidControls(S.currentRound, forbidden, 'bid')}`;
+  }
+  if (st === 's2_waiting_trump' && S.s2DealerIndex === me) {
+    let chips = '';
+    for (let val = 2; val <= 14; val++) chips += `<button class="chip" data-act="s2-trump" data-v="${val}">${valLabel(val)}</button>`;
+    return `<h2>Choose the trump value</h2><p>A Jester was flipped.</p><div class="chips">${chips}</div>`;
+  }
+  if (st === 's2_bidding' && v.current === me) return `<h2>Your bid</h2>${bidControls(S.s2N, -1, 's2-bid')}`;
+  if (st === 's2_dealer_adjust' && S.s2DealerIndex === me) {
+    const b = S.s2Bids[me];
+    return `<h2>Change your bid</h2><p>The bids add up to ${S.s2N}.</p><div class="row">${b > 0 ? `<button class="btn quiet" data-act="s2-adjust" data-v="-1">Bid ${b - 1}</button>` : ''}${b < S.s2N ? `<button class="btn quiet" data-act="s2-adjust" data-v="1">Bid ${b + 1}</button>` : ''}</div>`;
+  }
+  return null;
+}
+
+function promptHTML(v) {
+  const st = S.state;
+  if (choiceHTML(v) !== null) return ''; // your choices are shown in the middle of the table
   if (!v.s2) {
-    if (st === 'bidding') {
-      if (v.current !== me) return `<h2 class="quiet">${nameOf(v.current)} is bidding</h2>`;
-      const others = Object.entries(S.bids).filter(([i]) => +i !== me).reduce((a, [, b]) => a + b, 0);
-      const forbidden = me === S.dealerIndex ? S.currentRound - others : -1;
-      return `<h2>Your bid</h2>${bidControls(S.currentRound, forbidden, 'bid')}`;
-    }
+    if (st === 'bidding') return `<h2 class="quiet">${nameOf(v.current)} is bidding</h2>`;
     if (st === 'queue_select') {
       const who = S.dishonorablePending && S.dishonorablePending.playerIndex;
       return who === me ? '<h2>Choose a card to queue</h2>' : `<h2 class="quiet">${nameOf(who)} is choosing a card to queue</h2>`;
@@ -895,21 +925,9 @@ function promptHTML(v) {
     }
     return '';
   }
-  if (st === 's2_waiting_trump') {
-    if (S.s2DealerIndex !== me) return `<h2 class="quiet">${nameOf(S.s2DealerIndex)} is choosing the trump value</h2>`;
-    let chips = '';
-    for (let val = 2; val <= 14; val++) chips += `<button class="chip" data-act="s2-trump" data-v="${val}">${valLabel(val)}</button>`;
-    return `<h2>Choose the trump value</h2><p>A Jester was flipped.</p><div class="chips">${chips}</div>`;
-  }
-  if (st === 's2_bidding') {
-    if (v.current !== me) return `<h2 class="quiet">${nameOf(v.current)} is bidding</h2>`;
-    return `<h2>Your bid</h2>${bidControls(S.s2N, -1, 's2-bid')}`;
-  }
-  if (st === 's2_dealer_adjust') {
-    if (S.s2DealerIndex !== me) return `<h2 class="quiet">${nameOf(S.s2DealerIndex)} is changing their bid</h2>`;
-    const b = S.s2Bids[me];
-    return `<h2>Change your bid</h2><p>The bids add up to ${S.s2N}.</p><div class="row">${b > 0 ? `<button class="btn quiet" data-act="s2-adjust" data-v="-1">Bid ${b - 1}</button>` : ''}${b < S.s2N ? `<button class="btn quiet" data-act="s2-adjust" data-v="1">Bid ${b + 1}</button>` : ''}</div>`;
-  }
+  if (st === 's2_waiting_trump') return `<h2 class="quiet">${nameOf(S.s2DealerIndex)} is choosing the trump value</h2>`;
+  if (st === 's2_bidding') return `<h2 class="quiet">${nameOf(v.current)} is bidding</h2>`;
+  if (st === 's2_dealer_adjust') return `<h2 class="quiet">${nameOf(S.s2DealerIndex)} is changing their bid</h2>`;
   if (st === 's2_playing') {
     if (trickComplete(v) && v.reason) return `<h2 class="quiet">${textSuits(v.reason)}</h2>`;
     return v.current === me ? '<h2>Your turn</h2>' : `<h2 class="quiet">${nameOf(v.current)} is playing</h2>`;
@@ -1022,12 +1040,15 @@ function standingsList() {
   return order.map((i, k) => {
     const p = S.players[i];
     const st = [];
-    if (!s2 && S.target === i) st.push('🎯 target');
-    if (p.dead) st.push('💀 dead');
-    if (p.fainted && !isStage2(S)) st.push('😵 fainted');
-    if (!p.dead && p.reviveCount > 0) st.push('🌙 revived');
-    if (!p.connected) st.push('offline');
-    return `<li class="${p.dead || p.fainted ? 'low' : ''}"><span class="rk">${k + 1}</span><span class="nm">${esc(p.name)}${i === me ? '<small>you</small>' : ''}</span><span class="sc num">${p.score}</span><span class="stt">${st.join(' ')}</span></li>`;
+    if (!s2 && S.target === i) st.push(['🎯', 'target']);
+    if (p.dead) st.push(['💀', 'dead']);
+    if (p.fainted && !isStage2(S)) st.push(['😵', 'fainted']);
+    if (!p.dead && p.reviveCount > 0) st.push(['🌙', 'revived']);
+    // One status gets its word; several get just their icons (named on hover) so the name keeps its room
+    const many = st.length > 1 || !p.connected;
+    const status = st.map(([icon, word]) => many ? `<span title="${word}">${icon}</span>` : `${icon} ${word}`).join(' ')
+      + (p.connected ? '' : `${st.length ? ' ' : ''}offline`);
+    return `<li class="${p.dead || p.fainted ? 'low' : ''}"><span class="rk">${k + 1}</span><span class="nm">${esc(p.name)}${i === me ? '<small>you</small>' : ''}</span><span class="sc num">${p.score}</span><span class="stt">${status}</span></li>`;
   }).join('');
 }
 function renderStandings() {
@@ -1067,17 +1088,29 @@ function renderLogs() {
 }
 
 // ── Overlays: results and Дразів setup ─────────────────────────────────────
-function roundTable(res, prev) {
+// The round (1-based) in which a player last fainted, looking back from round index idx
+function faintedIn(rs, idx, playerIndex) {
+  for (let j = idx - 1; j >= 0; j--) {
+    const row = (rs[j] || []).find(x => x.playerIndex === playerIndex);
+    if (!row || row.faintEvent === 'woke') return null;
+    if (row.faintEvent === 'fainted') return j + 1;
+  }
+  return null;
+}
+function roundTable(rs, idx) {
+  const res = rs[idx], prev = rs[idx - 1];
   const rows = res.map(r => {
     const ev = [];
     const before = prev && prev.find(x => x.playerIndex === r.playerIndex);
     const wasFainted = !!(before && before.fainted);
+    const since = wasFainted ? faintedIn(rs, idx, r.playerIndex) : null;
     if (r.deathEvent === 'died') ev.push('💀 died');
     if (r.deathEvent === 'revived') ev.push('⚡ revived');
     if (r.faintEvent === 'fainted') ev.push('😵 fainted');
-    // When everyone has fainted they all wake up, so show who fainted on the way there
-    if (r.faintEvent === 'woke') ev.push(r.bid !== r.won && !wasFainted ? '😵 fainted, 🌅 woke up' : '🌅 woke up');
-    if (!r.faintEvent && r.fainted) ev.push('still fainted');
+    // When everyone has fainted they all wake up. Say when each of them fainted, so a player
+    // who made their bid this round but fainted earlier doesn't look like they never fainted.
+    if (r.faintEvent === 'woke') ev.push(wasFainted ? `🌅 woke up${since ? ` (fainted in round ${since})` : ''}` : '😵 fainted, 🌅 woke up');
+    if (!r.faintEvent && r.fainted) ev.push(since ? `still fainted since round ${since}` : 'still fainted');
     return `<tr><td class="nm">${nameOf(r.playerIndex)}${ev.length ? `<small class="evn">${ev.join(', ')}</small>` : ''}</td><td>${r.bid}</td><td>${r.won}</td><td class="${r.delta > 0 ? 'pos' : 'neg'}">${r.delta > 0 ? '+' : ''}${r.delta}</td><td>${r.newScore}</td></tr>`;
   }).join('');
   return `<div class="tw"><table class="t"><thead><tr><th>Player</th><th>Bid</th><th>Won</th><th>Points</th><th>Total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
@@ -1100,12 +1133,11 @@ function renderOverlay(v) {
   let html = '';
   const rs = S.roundScores || [];
   const last = rs[rs.length - 1];
-  const prev = rs[rs.length - 2];
   const hideBtn = '<button class="hide" data-act="tuck">Look at the table</button>';
   if (st === 'round_end' && last) {
     const owed = (S.deferredQueues || []).map(d => nameOf(d.playerIndex));
     const next = S.currentRound + 1;
-    html = sheet('round', `<h2>Round ${S.currentRound}</h2>${roundTable(last, prev)}
+    html = sheet('round', `<h2>Round ${S.currentRound}</h2>${roundTable(rs, rs.length - 1)}
       ${owed.length ? `<p class="lede" style="margin-top:12px">${owed.join(', ')} will queue a random card after bidding in round ${next}.</p>` : ''}
       <div class="actions">${S.dealerIndex === me ? `<button class="btn" id="next-round-btn" data-act="next-round">Deal round ${next}</button>` : `<span class="muted">Waiting for ${nameOf(S.dealerIndex)} to deal round ${next}.</span>`}${hideBtn}</div>`, true);
   } else if (st === 'stage1_end' || st === 'game_end') {
@@ -1113,7 +1145,7 @@ function renderOverlay(v) {
     const winner = S.finalRanking && S.finalRanking[0];
     html = sheet('s1', `<h2>${st === 'game_end' ? 'Game over' : 'Stage 1 is over'}</h2>
       <p class="lede">${winner ? `${esc(winner.name)} wins Stage 1.` : ''}</p>${stage1Podium()}
-      ${last ? `<h3>Round ${rs.length}</h3>${roundTable(last, prev)}` : ''}
+      ${last ? `<h3>Round ${rs.length}</h3>${roundTable(rs, rs.length - 1)}` : ''}
       <div class="actions">${st === 'game_end'
         ? '<button class="btn" data-act="back-to-lobby">Back to the lobby</button>'
         : host ? '<button class="btn" id="play-s2" data-act="start-s2">Play Дразів</button><button class="btn quiet" data-act="skip-s2">End the game here</button>' : `<span class="muted">Waiting for ${nameOf(S.hostIndex)} to choose Дразів or the end.</span>`}${hideBtn}</div>`, true);
@@ -1163,8 +1195,13 @@ function renderPhone(v) {
   const plays = new Map(v.trick.map((p, k) => [p.playerIndex, [p, k]]));
   let trick = order.map(i => plays.has(i) ? playHTML(plays.get(i)[0], plays.get(i)[1], v, true)
     : `<div class="play"><div class="tagrow"></div><div class="slot">${i === me ? 'you' : ''}</div><span class="nm">${nameOf(i)}</span></div>`).join('');
-  $('p-trick').innerHTML = v.playing ? trick : '';
-  $('p-trick').classList.toggle('hidden', !v.playing);
+  const choice = choiceHTML(v);
+  $('p-trick').innerHTML = choice !== null ? `<div class="choice">${choice}</div>` : v.playing ? trick : '';
+  $('p-trick').classList.toggle('hidden', choice === null && !v.playing);
+  // When a choice comes up, make sure it's on screen
+  const ck = choice !== null ? ui.bidKey : null;
+  if (ck && ui.choiceShown !== ck && window.innerWidth <= 700) $('p-trick').scrollIntoView({ block: 'center' });
+  ui.choiceShown = ck;
   for (const t of ['standings', 'log', 'chat']) {
     $(`p-pane-${t}`).classList.toggle('hidden', ui.ptab !== t);
     document.querySelector(`[data-ptab="${t}"]`).classList.toggle('on', ui.ptab === t);
