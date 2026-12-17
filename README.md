@@ -255,6 +255,7 @@ Queues never carry into Дразів, which has no queue.
 - Fainted players keep playing and scoring, and can be the target
 - Fainting decides the Stage 1 ranking (see Stage 1 — Scoring): **only a player who isn't fainted can win Stage 1**
 - Fainting is separate from the 330 death below, and doesn't affect titles or Дразів
+- The round results say who fainted. When everyone wakes up, a player who had fainted in an earlier round shows "woke up (fainted in round 3)", and one who fainted in that same round shows "fainted, woke up"
 
 ### 330 Death
 
@@ -412,13 +413,15 @@ Below the standings, "Confirmed so far" shows how many **different** Wizards and
 
 **Table.** You are always at the bottom; play goes clockwise in Stage 1 and counter-clockwise in Дразів. Each seat shows the player's name, a dealer button (D), status markers (😵 fainted, 💀 dead, 🌙 revived, 🎯 target, offline), and this round's bid as dots that fill in as tricks are won (red when over the bid). The player whose turn it is glows.
 
-**Middle of the table.** In Stage 1, the round's suit diagram; the led suit gets a ring during a trick. In Дразів, the trump card and trump value.
+**Middle of the table.** In Stage 1, the round's suit diagram; the led suit gets a ring during a trick. In Дразів, the trump card and trump value. When it's your turn to bid, your bid buttons appear here, under the diagram (the dealer's forbidden bid is crossed out); the same goes for choosing the Дразів trump value and the dealer's bid change.
 
 **Trick.** Cards land in front of the player who played them. The first card is marked **led**, and a steal is tagged **dishonorable steal** the moment it's played. Nothing else is shown until the last card is down; then the winning card lights up and the explanation appears.
 
 **Queues.** A queued card shows as a small locked card with a coral border next to its owner's seat ("queued"); a hidden deferred card shows face down. In your own hand, queued cards have a 🔒 Queued ribbon and a coral glow, and your hidden deferred card has a 🎲 Hidden queue ribbon.
 
-**Your hand.** On your turn the cards you may play are raised and the rest are dimmed; click (or tap, or Tab and Enter) to play. The prompt beside it only says "Your turn" or whose turn it is. Bids are buttons; the dealer's forbidden bid is crossed out. Very big hands overlap and can scroll sideways.
+**Cards.** Every normal card shows its suit large in the middle (a little larger on Aces) and its value in the corners.
+
+**Your hand.** On your turn the cards you may play are raised and the rest are dimmed; click (or tap, or Tab and Enter) to play. The prompt beside it only says "Your turn" or whose turn it is. Very big hands overlap and can scroll sideways.
 
 **Beside your hand.** The super trump and the next super trump ("None" if it will be used up; greyed out once used), the toggles that can act this round with the active ones lit, and the bid total ("1 over: 13 bid for 12 tricks").
 
@@ -426,11 +429,22 @@ Below the standings, "Confirmed so far" shows how many **different** Wizards and
 
 **Results.** Round results, the Stage 1 ranking and the final results appear over the table. **Look at the table** hides them; **Show results** brings them back.
 
-**Phones.** At the top, a strip with the super trump, the suit diagram, the toggles, the next super trump and the bid total; then the seats in a grid, the trick in a row, and Standings / Log / Chat tabs. Your hand stays fixed at the bottom of the screen.
+**Phones.** At the top, a strip with the super trump, the suit diagram, the toggles, the next super trump and the bid total; then the seats in a grid, the trick in a row (or your bid buttons when it's your turn to bid), and Standings / Log / Chat tabs. Your hand stays fixed at the bottom of the screen.
 
 **Light and dark mode:** the ☾ / ☀ button (top right; on phones in the ⋯ menu). Each player's choice is saved on their own device.
 
 ---
+
+## Changes in version 1.2.2
+
+- Round results: when everyone wakes up, each player's note says in which round they had fainted ("woke up (fainted in round 3)"), and players who are still fainted show "still fainted since round 3". Before, a player who had fainted rounds earlier and made their bid in the wake-up round just showed "woke up", which looked as if they had never fainted.
+
+## Changes in version 1.2.1
+
+- Bids appear in the middle of the table (on phones, the middle of the page) when it's your turn to bid, instead of the bottom-left corner. Choosing the Дразів trump value and the dealer's bid change moved there too.
+- Every normal card, J, Q, K and A included, shows its suit in the middle; the value stays in the corners.
+- The lobby just says "Wizard 330", and its panel uses the full width on phones.
+- In the standings, a player with several statuses shows just their icons, so names aren't cut off on narrow screens.
 
 ## Changes in version 1.2
 
