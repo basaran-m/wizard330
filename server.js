@@ -134,7 +134,7 @@ function createRoom(code) {
     seenJesters: {},
     roundJestersPlayed: 0,
     dishonorablePending: null,
-    justQueued: {},         // { playerIndex: [cardId] } — can't be led until the owner has played another card
+    justQueued: {},         // { playerIndex: [cardId] } — picked right after a steal: can't be led until the owner has played another card
     deferredQueues: [],     // [{ playerIndex }] — deferred queues owed next round (public)
     pendingQueueCards: [],  // [{ playerIndex, card }] — this round's random deferred picks,
                             // only shown to their owner until bidding is over
@@ -300,8 +300,9 @@ function roomSummary(room) {
 
 // Stage 1: which cards the player may play right now, in rule order:
 //  1. follow suit
-//  2. a card that was just queued can't be led on its owner's next turn: when leading, any card is
-//     legal, so they lead another card. When following, nothing changes (rule 3 applies as usual)
+//  2. a card picked to queue right after a steal can't be led on its owner's next turn: when leading,
+//     any card is legal, so they lead another card. When following, nothing changes (rule 3 applies
+//     as usual). A revealed deferred card has no such turn: if it's in front, rule 3 forces it at once
 //  3. the front queued card must be played if it's one of those cards
 //  4. otherwise, if K♥ is winning and the player can play A♥, they must (forced Ace of Hearts)
 function playRules(room, idx) {
@@ -578,13 +579,13 @@ function startBidding(room) {
   room.currentPlayerIndex = nextPlayer(room, room.dealerIndex);
 }
 
-// After bidding: reveal the hidden deferred-queue cards and put them in their owners' queues
+// After bidding: reveal the hidden deferred-queue cards and put them in their owners' queues.
+// Unlike a card picked right after a steal, a deferred card isn't "just queued": the queue rule
+// applies at once, so if its owner leads the first trick, they must lead it (owner, v1.3.8).
 function revealDeferredQueues(room) {
   for (const { playerIndex, card } of room.pendingQueueCards) {
     room.queues[playerIndex].push(card);
     room.stats[playerIndex].queues++;
-    // Just queued: if the owner leads before playing again, they lead another card
-    room.justQueued[playerIndex] = [...(room.justQueued[playerIndex] || []), card.id];
     addEvent(room, `${room.players[playerIndex].name} queued ${cardDisplayName(card)} (deferred)`, 'queue');
   }
   room.pendingQueueCards = [];

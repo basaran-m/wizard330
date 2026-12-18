@@ -242,9 +242,9 @@ A steal is announced the moment it's played (a "dishonorable steal" tag on the c
 
 **Queued cards** stay in your hand. Everyone sees them as small locked cards with a coral border next to your seat; in your hand they have a **🔒 Queued** ribbon (numbered if you have several). Queues are first in, first out: on your turn, if your front queued card is a legal play, you **must** play it. If it isn't (you have to follow suit with another card), you play normally.
 
-**Just queued:** you can't **lead** a card you've just queued; you lead another card instead (when you lead, any card is legal, so there's always another one). This covers the trick you lead right after a steal, and the first trick of a round if you lead it after your deferred card is revealed. After you've played one card, the restriction is over. When you're **following**, the normal queue rule applies: the card is forced if it's legal. An older queued card in front of it is forced as usual, even when you lead.
+**Just queued:** you can't **lead** a card you've just picked to queue after a steal; you lead another card instead (when you lead, any card is legal, so there's always another one). This covers the trick you lead right after the steal. After you've played one card, the restriction is over. When you're **following**, the normal queue rule applies: the card is forced if it's legal. An older queued card in front of it is forced as usual, even when you lead.
 
-**Deferred queue:** before bidding in the next round, a random card from your new hand is chosen. Only you can see it during bidding (🎲 Hidden queue). When bidding is over it's revealed and goes to the back of your queue. It counts as just queued, so if you lead the first trick, you lead another card.
+**Deferred queue:** before bidding in the next round, a random card from your new hand is chosen. Only you can see it during bidding (🎲 Hidden queue). When bidding is over it's revealed and goes to the back of your queue (your queue is empty at the start of a round, so it's in front). It doesn't count as just queued: the normal queue rule applies straight away, so if you lead the first trick, you **must lead it**, and if you're following, you must play it when it's legal.
 
 Queues never carry into Дразів, which has no queue.
 
@@ -439,6 +439,12 @@ Below the standings, "Confirmed so far" shows how many **different** Wizards and
 **Light and dark mode:** the ☾ / ☀ button (top right; on phones in the ⋯ menu). Each player's choice is saved on their own device.
 
 ---
+
+## Changes in version 1.3.8
+
+- **Deferred queue:** if you lead the first trick of a round, you must lead the card that was queued for you at random. Before, it counted as just queued and you had to lead another card. A card you pick to queue right after a steal still can't be led on your next turn.
+- **Bigger cards in your hand:** about 20% bigger on computers and a little bigger on phones. They still fit in the bar under the table, so the table keeps its size.
+- On phones, the 🔒 Queued ribbon on a queued card you can play is no longer cut off at the top.
 
 ## Changes in version 1.3.7
 
