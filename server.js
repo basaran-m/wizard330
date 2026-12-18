@@ -262,6 +262,7 @@ function roomSummary(room) {
     }, {}),
     stats: room.stats,
     finalRanking: room.finalRanking,
+    stage1WinText: room.stage1WinText || null,
     lastTrickWinner: room.lastTrickWinner,
     lastTrickCard: room.lastTrickCard,
     lastDishonorableSteal: room.lastDishonorableSteal,
@@ -798,6 +799,33 @@ function breakTiesByCardDraw(list, sameRank) {
   return list;
 }
 
+// One line saying who won Stage 1 and why: the players who scored as much or more lost because they're
+// fainted or dead, or on the card draw
+function stage1WinText(ranking) {
+  const w = ranking[0];
+  if (!w) return '';
+  const others = ranking.slice(1);
+  const pts = n => `${n} point${Math.abs(n) === 1 ? '' : 's'}`;
+  if (others.length && others.every(r => r.fainted)) {
+    return `🏆 ${w.name} wins Stage 1 with ${pts(w.score)}, as the only player who isn't fainted`;
+  }
+  const rivals = others.filter(r => r.score >= w.score);
+  if (!rivals.length) return `🏆 ${w.name} wins Stage 1 with the highest score, ${pts(w.score)}`;
+  const fainted = rivals.filter(r => r.fainted);
+  const dead = rivals.filter(r => !r.fainted && r.dead && !w.dead);
+  const tied = rivals.filter(r => !fainted.includes(r) && !dead.includes(r)); // same group and score: card draw
+  const who = group => listNames(group.map(r => `${r.name} (${r.score})`));
+  const scored = group => group.every(r => r.score > w.score) ? 'scored more' : group.every(r => r.score === w.score) ? 'scored the same' : 'scored as much or more';
+  const are = group => (group.length > 1 ? 'are' : 'is');
+  const parts = [];
+  if (fainted.length) parts.push(`${who(fainted)} ${scored(fainted)} but ${are(fainted)} fainted`);
+  if (dead.length) parts.push(`${who(dead)} ${scored(dead)} but ${are(dead)} dead`);
+  if (tied.length) {
+    parts.push(`tied with ${listNames(tied.map(r => r.name))} and won the card draw, ${cardDisplayName(w.tiebreakerCard)} against ${listNames(tied.map(r => cardDisplayName(r.tiebreakerCard)))}`);
+  }
+  return `🏆 ${w.name} wins Stage 1 with ${pts(w.score)}: ${listNames(parts)}`;
+}
+
 function endGame(room) {
   room.stage1Scores = room.players.map((p, i) => ({
     playerIndex: i,
@@ -814,6 +842,8 @@ function endGame(room) {
   const ranked = room.stage1Scores.map(s => ({ ...s }));
   ranked.sort((a, b) => (G.standingTier(a) - G.standingTier(b)) || (b.score - a.score));
   room.finalRanking = breakTiesByCardDraw(ranked, (a, b) => G.standingTier(a) === G.standingTier(b) && a.score === b.score);
+  room.stage1WinText = stage1WinText(room.finalRanking);
+  addEvent(room, room.stage1WinText, 'win');
   room.state = 'stage1_end';
   console.log(`[${room.code}] stage 1 over — ${room.finalRanking.map(r => `${r.name} ${r.score}`).join(', ')}`);
   broadcast(room);
@@ -874,8 +904,10 @@ function startS2Bidding(room) {
 
 function startS2Play(room) {
   const sumBids = total(room.s2Bids);
-  // Under: dealer leads. Over: the player to the dealer's right (counter-clockwise) leads.
-  room.s2CurrentPlayerIndex = sumBids < room.s2N ? room.s2DealerIndex : prevPlayer(room, room.s2DealerIndex);
+  const dealer = room.s2DealerIndex;
+  // The dealer leads when the bids are under, or when the dealer bid 0. Otherwise the player to the dealer's left
+  // leads; play goes counter-clockwise, so the dealer plays second.
+  room.s2CurrentPlayerIndex = sumBids < room.s2N || room.s2Bids[dealer] === 0 ? dealer : nextPlayer(room, dealer);
   room.s2TrickLeaderIndex = room.s2CurrentPlayerIndex;
   room.s2CurrentTrick = [];
   room.state = 's2_playing';

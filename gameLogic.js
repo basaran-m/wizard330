@@ -322,16 +322,16 @@ function moveSuperTrump(card, s) {
   return { ...card, suit: order[(order.indexOf(card.suit) + s) % 4] };
 }
 
-// Stage 2 cycling, one step: A → K → … → 2 → Jester → Wizard → A (the suit keeps its position).
+// Stage 2 cycling, one step up: Jester → 2 → 3 → … → K → A → Wizard → Jester (the suit keeps its position).
 // Jesters have value 0 and Wizards value 15, like the real cards, so the new super trump can be matched.
 function nextSuperTrumpValue(card) {
-  if (card.type === 'wizard') return { type: 'normal', value: 14, suit: SUITS[WIZARD_SUITS.indexOf(card.suit)] };
-  if (card.type === 'jester') return { type: 'wizard', value: 15, suit: WIZARD_SUITS[JESTER_SUITS.indexOf(card.suit)] };
-  if (card.value === 2) return { type: 'jester', value: 0, suit: JESTER_SUITS[SUITS.indexOf(card.suit)] };
-  return { type: 'normal', value: card.value - 1, suit: card.suit };
+  if (card.type === 'jester') return { type: 'normal', value: 2, suit: SUITS[JESTER_SUITS.indexOf(card.suit)] };
+  if (card.type === 'wizard') return { type: 'jester', value: 0, suit: JESTER_SUITS[WIZARD_SUITS.indexOf(card.suit)] };
+  if (card.value === 14) return { type: 'wizard', value: 15, suit: WIZARD_SUITS[SUITS.indexOf(card.suit)] };
+  return { type: 'normal', value: card.value + 1, suit: card.suit };
 }
 
-// Stage 2: s steps down the 15-card value cycle (one copy of each card); s ≡ 0 (mod 15) → none
+// Stage 2: s steps up the 15-card value cycle (one copy of each card); s ≡ 0 (mod 15) → none
 function moveSuperTrump2(card, s) {
   if (!card || !s || s % 15 === 0) return null;
   let c = card;

@@ -147,7 +147,7 @@ There is no trump suit. Instead, the flipped card's **rank** picks one of the 15
 
 The Wizard diagram with label 1 = ♥ is exactly "hearts are trump", so a flipped grape Wizard plays like the old game, without the dealer choosing.
 
-The page draws the round's diagram in the middle of the table. During a trick, the led suit has a ring around it.
+The page draws the round's diagram in the middle of the table. During a trick, the led suit has a ring around it. Suits that aren't joined to anything sit halfway up the diagram.
 
 ---
 
@@ -292,7 +292,9 @@ Who can be the target:
 3. Fainted and alive
 4. Fainted and dead
 
-Within each group, the higher score ranks first. Tied scores are broken by a card draw from a fresh deck (see Seating Draw for the card order); the drawn cards are shown on the results screen. Since everyone wakes up when everyone has fainted, at least one player is always not fainted, and the winner comes from the top groups.
+Within each group, the higher score ranks first. Tied scores are broken by a card draw from a fresh deck (see Seating Draw for the card order); the drawn cards are shown on the results screen.
+
+When Stage 1 ends, the game log and the results screen say who won and why: with the highest score, as the only player who isn't fainted, or because the players who scored as much or more are fainted or dead, or lost the card draw (for example "🏆 Dmitri wins Stage 1 with -10 points: Bob (0) scored more but is fainted"). During Дразів, the Stage 1 scores in the right panel keep the 😵 marks, so the order is clear. Since everyone wakes up when everyone has fainted, at least one player is always not fainted, and the winner comes from the top groups.
 
 ---
 
@@ -321,8 +323,8 @@ The dealer bids first, then play goes counter-clockwise. Any bid from 0 to n is 
 
 ### Leading
 
-- Total bids < n → the dealer leads the first trick
-- Total bids > n → the player to the dealer's right (next counter-clockwise) leads the first trick
+- The **dealer** leads the first trick if the total of the bids is under n, or if the dealer bid 0
+- Otherwise the player to the **dealer's left** leads the first trick, so the dealer plays second
 
 Play goes counter-clockwise. The winner of each trick leads the next one.
 
@@ -346,11 +348,11 @@ You must follow the **led value** if you can. Wizards and Jesters can always be 
 
    The strongest group in the trick wins. Within that group, a card of the led value beats the other values; otherwise suit order (♠ > ♥ > ♣ > ♦) decides.
 
-**Super trump moving:** each time the super trump is played, it moves **s steps down by value** (the suit stays the same) around this circle of 15 cards:
+**Super trump moving:** each time the super trump is played, it moves **s steps up by value** (the suit stays the same) around this circle of 15 cards:
 
-A → K → Q → J → 10 → 9 → 8 → 7 → 6 → 5 → 4 → 3 → 2 → Jester → Wizard → A → …
+Jester → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → J → Q → K → A → Wizard → Jester → …
 
-With no active toggle (or s a multiple of 15), it's used up once played. When it moves from a normal card to a Jester or a Wizard, the suit maps by position (♠→hex/star, ♥→knight/grape, ♣→atlas/bee, ♦→dortmund/seahorse), and back again from a Wizard to an Ace. The Jester and Wizard it moves to are real cards, so whoever holds that card next holds the super trump.
+With no active toggle (or s a multiple of 15), it's used up once played. When it moves from an Ace to a Wizard, from a Wizard to a Jester, or from a Jester to a 2, the suit keeps its position (♠ = star = hex, ♥ = grape = knight, ♣ = bee = atlas, ♦ = seahorse = dortmund). The Jester and Wizard it moves to are real cards, so whoever holds that card next holds the super trump.
 
 ### Stage 2 Scoring
 
@@ -413,7 +415,7 @@ Below the standings, "Confirmed so far" shows how many **different** Wizards and
 
 **Table.** You are always at the bottom; play goes clockwise in Stage 1 and counter-clockwise in Дразів. Each seat shows the player's name, a dealer button (D), status markers (😵 fainted, 💀 dead, 🌙 revived, 🎯 target, offline), and this round's bid as dots that fill in as tricks are won (red when over the bid). The player whose turn it is glows.
 
-**Middle of the table.** In Stage 1, the round's suit diagram; the led suit gets a ring during a trick. In Дразів, the trump card and trump value. When it's your turn to bid, your bid buttons appear here, under the diagram (the dealer's forbidden bid is crossed out); the same goes for choosing the Дразів trump value and the dealer's bid change.
+**Middle of the table.** In Stage 1, the round's suit diagram; the led suit gets a ring during a trick. In Дразів, the card flipped for the trump value, beside the trump value (with "chosen by …" when a Jester was flipped and the dealer picked it). That card is not part of the trick. When it's your turn to bid, your bid buttons appear here, under the diagram (the dealer's forbidden bid is crossed out); the same goes for choosing the Дразів trump value and the dealer's bid change.
 
 **Trick.** Cards land in front of the player who played them. The first card is marked **led**, and a steal is tagged **dishonorable steal** the moment it's played. Nothing else is shown until the last card is down; then the winning card lights up and the explanation appears.
 
@@ -429,11 +431,27 @@ Below the standings, "Confirmed so far" shows how many **different** Wizards and
 
 **Results.** Round results, the Stage 1 ranking and the final results appear over the table. **Look at the table** hides them; **Show results** brings them back.
 
-**Phones.** At the top, a strip with the super trump, the suit diagram, the toggles, the next super trump and the bid total; then the seats in a grid, the trick in a row (or your bid buttons when it's your turn to bid), and Standings / Log / Chat tabs. Your hand stays fixed at the bottom of the screen.
+**Phones.** At the top, a strip with the super trump (labelled), the suit diagram (in Дразів, the card flipped for the trump value, labelled with the value), the toggles, the next super trump and the bid total; then the seats in a grid, the trick in a row (or your bid buttons when it's your turn to bid), and Standings / Log / Chat tabs. Your hand stays fixed at the bottom of the screen.
 
 **Light and dark mode:** the ☾ / ☀ button (top right; on phones in the ⋯ menu). Each player's choice is saved on their own device.
 
 ---
+
+## Changes in version 1.3.2
+
+- When Stage 1 ends, the game log and the results screen announce who won Stage 1 and why.
+- During Дразів, the Stage 1 scores in the right panel still mark who was fainted at the end of Stage 1, which explains their order.
+
+## Changes in version 1.3.1
+
+- Дразів display fix: the card flipped for the trump value could look like an extra card in the middle of the trick. It's now small, beside its value, and says "chosen by …" when a Jester was flipped. On phones, the super trump is labelled "Super trump" (before, in Дразів it looked like the trump card), and the card flipped for the trump value is shown too, labelled with the value.
+
+## Changes in version 1.3
+
+- **Дразів super trump moves up:** each time it's played it moves s steps up by value (Jester → 2 → … → A → Wizard → Jester). Before, it moved down.
+- **Дразів first lead:** the dealer leads if the bids are under or the dealer bid 0; otherwise the player to the dealer's left leads, and the dealer plays second. Before, the player to the dealer's right led whenever the bids were over.
+- **Redrawn suit-order diagrams:** every diagram is centred and symmetric where it should be, suits that aren't joined to anything sit halfway up, and the suit symbols are drawn as shapes so they sit exactly in the middle of their circles on every device.
+- The led and steal tags of the cards at the top and bottom of the table sit beside the card, clear of the diagram. In Дразів, the trump card sits beside its value, so it no longer crowds the cards in the trick.
 
 ## Changes in version 1.2.2
 
