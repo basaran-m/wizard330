@@ -179,6 +179,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .play .tags{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:4px;white-space:nowrap}
 .play .tags.below{top:100%;margin-top:6px}
 .play .tags.above{bottom:100%;margin-bottom:6px}
+.play .tags.beside{left:100%;top:50%;transform:translateY(-50%);margin-left:8px;flex-direction:column;align-items:flex-start}
 .note{font-size:12px;line-height:1;padding:3px 8px;border-radius:999px;white-space:nowrap}
 .note.led{color:var(--brass-text);border:1px solid rgba(226,187,94,.55)}
 .note.steal{color:#2A0710;background:var(--queue);font-weight:600}
@@ -197,13 +198,16 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .choice .row{justify-content:center;margin-top:10px}
 .crowded .choice{max-width:min(340px,42vw)}
 .crowded .choice .chip{min-width:40px;height:40px;font-size:16px}
-.sky .tv{font-family:var(--serif);font-size:15px;color:var(--muted);text-align:center}
-.sky .tv b{display:block;font-size:30px;color:var(--text)}
+.sky .tv{font-family:var(--serif);font-size:15px;color:var(--muted);text-align:left;line-height:1.2}
+.sky .tv b{display:block;font-size:30px;line-height:1.1;color:var(--text)}
+.sky .s2t{display:flex;align-items:center;gap:12px}
+.sky .tv small{display:block;font-family:var(--sans);font-size:12px;margin-top:2px}
+.sky .s2t .card{--w:clamp(44px,6.6vh,58px)}
 .edge{stroke:rgba(112,131,198,.6);stroke-width:1.5}
 .node circle.body{fill:var(--ink);stroke:var(--line-2);stroke-width:1.4}
-.node text{font-size:19px;text-anchor:middle;dominant-baseline:central;fill:var(--text);font-family:var(--serif)}
-.node.red text{fill:#F06A82}
-[data-theme="light"] .node.red text{fill:var(--red)}
+.node .pip{fill:var(--text)}
+.node.red .pip{fill:#F06A82}
+[data-theme="light"] .node.red .pip{fill:var(--red)}
 .node.led circle.body{stroke:var(--brass);stroke-width:2.2}
 .node.led circle.ring{fill:none;stroke:var(--brass);stroke-opacity:.55;stroke-width:1;stroke-dasharray:2 3}
 
@@ -281,6 +285,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 [data-theme="light"] .log li.toggle{color:#3B4FA8}
 .log li.death,.log li.revival,.log li.faint,.log li.target{color:var(--text)}
 .log li.queue{color:var(--queue)}
+.log li.win{color:var(--brass-text);font-weight:600}
 .log li .who{font-weight:600;color:var(--text)}
 .log li.empty{color:var(--muted);font-style:italic}
 .say{display:flex;gap:8px;padding:12px 16px 16px;border-top:1px solid var(--hair-2)}
@@ -350,6 +355,8 @@ table.t th{white-space:nowrap}
   .p-menu button:hover{background:rgba(112,131,198,.12)}
   .p-round{display:flex;align-items:center;gap:12px;padding:12px 14px 8px}
   .p-round .card{--w:48px}
+  .p-round .pfig{display:flex;flex-direction:column;align-items:center;gap:4px;flex:none}
+  .p-round .pfig figcaption{font-size:11px;color:var(--muted);white-space:nowrap}
   .p-round svg{width:104px;height:auto;flex:none;overflow:visible}
   .p-round .info{display:flex;flex-direction:column;gap:7px;font-size:12.5px;color:var(--muted);min-width:0}
   .p-round .tg{min-width:21px;height:21px;border-radius:11px;padding:0 5px;font-size:11.5px}
@@ -515,24 +522,34 @@ const WIZ_CODE = { star: '*', grape: 'O', bee: 'B', seahorse: 'C' };
 const JES_CODE = { hex: 'X', knight: 'N', atlas: 'A', dortmund: 'D' };
 const SESSION_KEY = 'wizard330.session';
 const THEME_KEY = 'wizard330.theme';
-// Where each label (1–4) of each poset sits in the 190×146 diagram, as in the owner's chart
+// Where each label (1–4) of each poset sits in the 190×164 diagram. Every drawing is centred in the box,
+// symmetric where the poset is, with levels 72 apart (two levels), 52 (three) or 44 (four, the King's chain).
+// Suits that aren't related to anything sit halfway up, so they don't look above or below anything.
 const POS = {
-  0: { 1: [50, 40], 2: [140, 40], 3: [50, 106], 4: [140, 106] },
-  1: { 1: [35, 26], 2: [95, 26], 3: [155, 26], 4: [95, 118] },
-  2: { 1: [40, 18], 2: [150, 18], 3: [95, 70], 4: [95, 124] },
-  3: { 1: [40, 26], 4: [40, 118], 2: [100, 118], 3: [155, 118] },
-  4: { 1: [45, 18], 2: [150, 18], 3: [45, 70], 4: [150, 124] },
-  5: { 1: [38, 26], 2: [104, 26], 4: [80, 118], 3: [158, 118] },
-  6: { 1: [50, 16], 3: [50, 70], 4: [50, 124], 2: [140, 124] },
-  7: { 1: [50, 26], 2: [140, 26], 3: [50, 118], 4: [140, 118] },
-  8: { 1: [50, 26], 2: [140, 26], 3: [50, 118], 4: [140, 118] },
-  9: { 1: [50, 26], 2: [140, 26], 3: [50, 118], 4: [140, 118] },
-  10: { 1: [95, 16], 2: [48, 70], 3: [142, 70], 4: [95, 124] },
-  11: { 1: [70, 26], 3: [38, 118], 4: [100, 118], 2: [158, 118] },
-  12: { 1: [50, 18], 2: [140, 70], 3: [50, 124], 4: [140, 124] },
-  13: { 1: [95, 12], 2: [95, 50], 3: [95, 88], 4: [95, 126] },
-  14: { 1: [95, 16], 2: [95, 70], 3: [50, 124], 4: [140, 124] },
-  15: { 1: [95, 26], 2: [38, 118], 3: [95, 118], 4: [152, 118] },
+  0: { 1: [26, 82], 2: [72, 82], 3: [118, 82], 4: [164, 82] },                 // final round: no order
+  1: { 1: [40, 46], 2: [95, 46], 3: [150, 46], 4: [95, 118] },                // Jester
+  2: { 1: [55, 30], 2: [135, 30], 3: [95, 82], 4: [95, 134] },
+  3: { 2: [35, 82], 1: [95, 46], 4: [95, 118], 3: [155, 82] },
+  4: { 1: [55, 30], 3: [55, 82], 2: [135, 82], 4: [95, 134] },
+  5: { 1: [27.5, 46], 2: [107.5, 46], 4: [67.5, 118], 3: [162.5, 82] },
+  6: { 1: [60, 30], 3: [60, 82], 4: [60, 134], 2: [130, 82] },
+  7: { 1: [55, 46], 2: [135, 46], 3: [55, 118], 4: [135, 118] },
+  8: { 1: [55, 46], 2: [135, 46], 3: [55, 118], 4: [135, 118] },
+  9: { 1: [55, 46], 2: [135, 46], 3: [55, 118], 4: [135, 118] },
+  10: { 1: [95, 30], 2: [45, 82], 3: [145, 82], 4: [95, 134] },
+  11: { 1: [67.5, 46], 3: [27.5, 118], 4: [107.5, 118], 2: [162.5, 82] },     // Jack
+  12: { 1: [95, 30], 2: [55, 82], 3: [135, 82], 4: [55, 134] },               // Queen
+  13: { 1: [95, 16], 2: [95, 60], 3: [95, 104], 4: [95, 148] },               // King
+  14: { 1: [95, 30], 2: [95, 82], 3: [55, 134], 4: [135, 134] },              // Ace
+  15: { 1: [95, 46], 2: [40, 118], 3: [95, 118], 4: [150, 118] },             // Wizard
+};
+// The four suits as shapes, each centred on (0, 0) in a 20-unit box, so they sit exactly in the middle of a circle
+// on every device (font glyphs sit at different heights in different fonts).
+const SUIT_PATH = {
+  spades: 'M0-10C-1.5-7.6-9.4-3.2-9.4 1.6-9.4 4.8-7.2 6.8-4.6 6.8-3 6.8-1.6 6.1-.8 5-1 7.4-2.2 9-4 10H4C2.2 9 1 7.4.8 5 1.6 6.1 3 6.8 4.6 6.8 7.2 6.8 9.4 4.8 9.4 1.6 9.4-3.2 1.5-7.6 0-10Z',
+  hearts: 'M0 9.6C-1.2 8.2-9.6 2.8-9.6-3.1-9.6-6.8-7-9.2-4.6-9.2-2.6-9.2-.9-8 0-6.1.9-8 2.6-9.2 4.6-9.2 7-9.2 9.6-6.8 9.6-3.1 9.6 2.8 1.2 8.2 0 9.6Z',
+  clubs: 'M-4.4-5.1A4.4 4.4 0 1 0 4.4-5.1 4.4 4.4 0 1 0-4.4-5.1ZM-9.3 1.1A4.4 4.4 0 1 0-.5 1.1 4.4 4.4 0 1 0-9.3 1.1ZM.5 1.1A4.4 4.4 0 1 0 9.3 1.1 4.4 4.4 0 1 0 .5 1.1ZM-2.2-1.6L-1.4 2.6H1.4L2.2-1.6ZM-.9 2C-1 5.6-2.2 8.2-4 9.6H4C2.2 8.2 1 5.6.9 2Z',
+  diamonds: 'M0-10C2.4-6 4.5-3.2 7.6 0 4.5 3.2 2.4 6 0 10-2.4 6-4.5 3.2-7.6 0-4.5-3.2-2.4-6 0-10Z',
 };
 
 // ── State ───────────────────────────────────────────────────────────────────
@@ -608,9 +625,9 @@ function skySVG(order, led) {
   }).join('');
   const nodes = order.labels.map(s => {
     const [x, y] = at(s);
-    return `<g class="node${isRed(s) ? ' red' : ''}${s === led ? ' led' : ''}" transform="translate(${x} ${y})">${s === led ? '<circle class="ring" r="25"/>' : ''}<circle class="body" r="18"/><text>${SUIT[s]}${VS}</text></g>`;
+    return `<g class="node${isRed(s) ? ' red' : ''}${s === led ? ' led' : ''}" transform="translate(${x} ${y})">${s === led ? '<circle class="ring" r="23"/>' : ''}<circle class="body" r="16"/><path class="pip" d="${SUIT_PATH[s]}" transform="scale(.84)"><title>${s}</title></path></g>`;
   }).join('');
-  return `<svg viewBox="0 0 190 146" role="img" aria-label="Suit order for this round">${edges}${nodes}</svg>`;
+  return `<svg viewBox="0 0 190 164" role="img" aria-label="Suit order for this round">${edges}${nodes}</svg>`;
 }
 
 // ── Session ─────────────────────────────────────────────────────────────────
@@ -839,7 +856,9 @@ function playHTML(play, k, v, compact) {
     const [sx, sy] = seatPos(play.playerIndex);
     style = `--x:${sx}%;--y:${sy}%`;
   }
-  const where = y > 52 ? 'above' : 'below';
+  // Cards at the top and bottom of the table get their tags beside them, clear of the diagram in the middle;
+  // the others get them on the side facing the middle of the table
+  const where = Math.abs(Math.cos(seatAngle(play.playerIndex))) < 0.5 ? 'beside' : y > 52 ? 'above' : 'below';
   return `<div class="play${win ? ' win' : ''}${isNew ? ' arriving' : ''}" style="${style}" data-card="${play.card.id}" data-tx="${x}" data-ty="${y}">${card}${tags.length ? `<div class="tags ${where}">${tags.join('')}</div>` : ''}</div>`;
 }
 
@@ -869,8 +888,11 @@ function skyContent(v) {
   if (v.s2) {
     if (!S.s2TrumpCard) return '';
     const tv = S.s2TrumpValue;
-    const label = typeof tv === 'number' ? `<b>${valLabel(tv)}</b>trump value` : tv === 'dealer_choice' ? '<b>?</b>the dealer picks' : '<b>—</b>no trump value';
-    return `${cardHTML(S.s2TrumpCard, { small: true })}<div class="tv">${label}</div>`;
+    const chosen = S.s2TrumpCard.type === 'jester' && typeof tv === 'number';
+    const label = typeof tv === 'number' ? `<b>${valLabel(tv)}</b>trump value${chosen ? `<small>chosen by ${nameOf(S.s2DealerIndex)}</small>` : ''}`
+      : tv === 'dealer_choice' ? '<b>?</b>the dealer picks' : '<b>—</b>no trump value';
+    // card and value side by side, so the middle of the table stays short and clear of the trick cards
+    return `<div class="s2t">${cardHTML(S.s2TrumpCard, { small: true })}<div class="tv">${label}</div></div>`;
   }
   return skySVG(S.suitOrder, ledSuitOf(v.trick));
 }
@@ -1042,7 +1064,9 @@ function standingsList() {
     const st = [];
     if (!s2 && S.target === i) st.push(['🎯', 'target']);
     if (p.dead) st.push(['💀', 'dead']);
-    if (p.fainted && !isStage2(S)) st.push(['😵', 'fainted']);
+    // In Дразів the list is the Stage 1 ranking, so keep showing who was fainted at the end of Stage 1
+    const s1Entry = isStage2(S) && S.finalRanking ? S.finalRanking.find(r => r.playerIndex === i) : null;
+    if (isStage2(S) ? s1Entry && s1Entry.fainted : p.fainted) st.push(['😵', 'fainted']);
     if (!p.dead && p.reviveCount > 0) st.push(['🌙', 'revived']);
     // One status gets its word; several get just their icons (named on hover) so the name keeps its room
     const many = st.length > 1 || !p.connected;
@@ -1144,7 +1168,7 @@ function renderOverlay(v) {
     const host = S.hostIndex === me;
     const winner = S.finalRanking && S.finalRanking[0];
     html = sheet('s1', `<h2>${st === 'game_end' ? 'Game over' : 'Stage 1 is over'}</h2>
-      <p class="lede">${winner ? `${esc(winner.name)} wins Stage 1.` : ''}</p>${stage1Podium()}
+      <p class="lede">${S.stage1WinText ? textSuits(S.stage1WinText) : winner ? `${esc(winner.name)} wins Stage 1.` : ''}</p>${stage1Podium()}
       ${last ? `<h3>Round ${rs.length}</h3>${roundTable(rs, rs.length - 1)}` : ''}
       <div class="actions">${st === 'game_end'
         ? '<button class="btn" data-act="back-to-lobby">Back to the lobby</button>'
@@ -1175,14 +1199,21 @@ function renderOverlay(v) {
 }
 
 // ── Phone ───────────────────────────────────────────────────────────────────
+// A small card with what it is written under it (the phone's top strip)
+function superFig(card, used) {
+  return card ? `<figure class="pfig">${cardHTML(card, { small: true, cls: used ? 'used' : '' })}<figcaption>${used ? 'Used up' : 'Super trump'}</figcaption></figure>` : '';
+}
 function renderPhone(v) {
   const f = factsHTML(v, true);
   let round;
   if (v.s2) {
     const tv = S.s2TrumpValue;
-    round = `${S.s2SuperTrump ? cardHTML(S.s2SuperTrump, { small: true }) : ''}<div class="info"><span class="tv">${typeof tv === 'number' ? `Trump value <b>${valLabel(tv)}</b>` : tv === 'dealer_choice' ? 'Trump value: the dealer picks' : 'No trump value'}</span>${f.toggles || ''}<span>${f.next || ''}</span><span class="over">${f.over || ''}</span></div>`;
+    const chosen = S.s2TrumpCard && S.s2TrumpCard.type === 'jester' && typeof tv === 'number';
+    const trumpCap = typeof tv === 'number' ? `${chosen ? 'Chosen' : 'Trump'} ${valLabel(tv)}` : tv === 'dealer_choice' ? 'Dealer picks' : 'No trump';
+    const trumpFig = S.s2TrumpCard ? `<figure class="pfig">${cardHTML(S.s2TrumpCard, { small: true })}<figcaption>${trumpCap}</figcaption></figure>` : '';
+    round = `${superFig(S.s2SuperTrump, S.s2SuperTrumpUsed)}${trumpFig}<div class="info">${f.toggles || ''}<span>${f.next || ''}</span><span class="over">${f.over || ''}</span></div>`;
   } else {
-    round = `${S.superTrump ? cardHTML(S.superTrump, { small: true, cls: S.superTrumpUsed ? 'used' : '' }) : ''}${skySVG(S.suitOrder, ledSuitOf(v.trick))}<div class="info">${f.toggles || ''}<span>${f.next || ''}</span><span class="over">${f.over || ''}</span></div>`;
+    round = `${superFig(S.superTrump, S.superTrumpUsed)}${skySVG(S.suitOrder, ledSuitOf(v.trick))}<div class="info">${f.toggles || ''}<span>${f.next || ''}</span><span class="over">${f.over || ''}</span></div>`;
   }
   $('p-round').innerHTML = round;
   const np = S.players.length;
