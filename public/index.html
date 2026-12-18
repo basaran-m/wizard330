@@ -240,7 +240,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .hand .cw:first-child{margin-left:auto}
 .hand .cw:last-child{margin-right:auto}
 .hand.scrolls{-webkit-mask-image:linear-gradient(to right,transparent,#000 18px,#000 calc(100% - 18px),transparent);mask-image:linear-gradient(to right,transparent,#000 18px,#000 calc(100% - 18px),transparent)}
-.hand .card{--w:clamp(80px,11.2vh,106px);transition:transform .15s,opacity .15s}
+.hand .card{--w:clamp(84px,13.6vh,128px);transition:transform .15s,opacity .15s} /* as big as the hand bar allows, with room to raise them */
 .hand.myturn .cw.ok .card{transform:translateY(-14px);box-shadow:0 0 0 2px rgba(226,187,94,.8),0 14px 26px rgba(3,6,24,.55);cursor:pointer}
 .hand.myturn .cw.ok:hover .card{transform:translateY(-20px)}
 .hand.myturn .cw.no .card::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--dimveil);pointer-events:none}
@@ -422,8 +422,9 @@ table.t th{white-space:nowrap}
   .p-hand .prompt h2.quiet{font-size:17px}
   .p-hand .prompt .chips .chip{min-width:34px;height:34px}
   .p-hand .hand{padding-top:24px;min-height:0}
-  .p-hand .hand .card{--w:66px}
+  .p-hand .hand .card{--w:76px}
   .p-hand .hand.myturn .cw.ok .card{transform:translateY(-10px)}
+  .p-hand .hand.myturn .cw.ok .ribbon{top:-23px} /* above a card raised 10px, inside the hand's 24px headroom */
   .p-hand .hand.myturn .cw.pick .card,.p-hand .hand.myturn .cw.pick:hover .card{transform:translateY(-20px)}
   .p-trick .choice.q{min-width:0}
   .overlay{inset:0;padding:10px;z-index:50}
@@ -1086,7 +1087,7 @@ function fitHands() {
     const cards = el.querySelectorAll('.cw');
     if (!cards.length) continue;
     const n = cards.length;
-    const w = cards[0].offsetWidth;
+    const w = cards[0].getBoundingClientRect().width; // fractional: offsetWidth rounds, which can make a full hand scroll by a pixel
     const space = el.clientWidth - 4;
     // Cards overlap a little, like a hand held at the table: each shows about two thirds of its width.
     // A hand too big for that squeezes further (down to the corner of each card), then scrolls.
@@ -1354,7 +1355,7 @@ function renderModal() {
       <h3>Each round</h3><p>Everyone gets as many cards as the round number. A card is flipped from a fresh deck: it is the <b>super trump</b>, its rank picks the <b>suit order</b> (one of 15 diagrams) and its suit is label 1; the other suits follow ♠ ♥ ♣ ♦ in order. Bid, then play; you must follow the led suit if you can. Wizards and Jesters can always be played.</p>
       <h3>Who wins a trick</h3><ul><li>The last super trump played, then the first Wizard; all Jesters → the first Jester.</li>
         <li>Otherwise only the led suit and suits <b>above</b> it can win. If a higher suit was played, the top higher suits win; if several don't beat each other, the highest value wins (first played on a tie).</li></ul>
-      <h3>Steals and queues</h3><p>A low card (four lowest of its suit, or fifth lowest if the led suit's Ace is winning) of a suit <b>exactly one above</b> the led suit, while the led suit is winning, is a <b>dishonorable steal</b>. Win with one and you queue a card: queued cards must be played as soon as they're legal, first in first out. With 2 or fewer tricks left, a random card is queued after bidding next round. You can't lead a card you've just queued.</p>
+      <h3>Steals and queues</h3><p>A low card (four lowest of its suit, or fifth lowest if the led suit's Ace is winning) of a suit <b>exactly one above</b> the led suit, while the led suit is winning, is a <b>dishonorable steal</b>. Win with one and you queue a card: queued cards must be played as soon as they're legal, first in first out. With 2 or fewer tricks left, a random card is queued after bidding next round; if you lead the first trick, you must lead it. You can't lead a card you've just picked to queue after a steal.</p>
       <h3>Toggles</h3><p>Ranks count Jester 1, 2–10, J 11, Q 12, K 13, A 14, Wizard 15. If the flipped rank d divides the round number n, the (n/d)-toggle switches on or off. The toggles that are on and divide n add up to s. Each time the super trump is played, it moves s steps around ♠ ♥ ♣ ♦, where both copies of each card count: 4 steps is the other copy of the same card, 8 steps is a full circle. With no toggle, or s a multiple of 8, it's used up once played. The panel shows the divisors of the round, with the active toggles lit, and the next super trump.</p>
       <h3>Scores, death and fainting</h3><p>Hit your bid: 20 + 10 per trick. Miss: −10 per trick off. Reach exactly 330 and you die; reach it again and you're revived. Miss a bid and you faint until everyone has fainted. Only a player who isn't fainted can win Stage 1.</p>
       <h3>Дразів</h3><p>The Stage 1 winner deals n cards each from one deck; play goes counter-clockwise. Trump is a value; the super trump is Stage 1's last flip. The last Jester wins, Wizards lose, then trump value, 2–9, 10, J–A. Final score = Stage 1 × Дразів.</p></div>`;
