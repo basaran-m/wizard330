@@ -16,13 +16,14 @@
   --seat-bg:rgba(14,19,48,.9); --sheet:#141B3F; --veil:rgba(6,9,26,.62);
   --serif:'Cardo',Georgia,serif; --sans:'Fira Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
   --tw:clamp(60px,8.6vh,80px); --side-w:clamp(260px,23vw,340px);
+  --dimveil:rgba(14,19,48,.58); /* over the cards you can't play right now */
 }
 [data-theme="light"]{
   --ink:#E9EDF8; --deep:#F1F3FB; --chart:#D5DDF2; --chart-2:#E5EBFA;
   --line:#9AA8D2; --line-2:#5E6FA8; --hair:rgba(94,111,168,.35); --hair-2:rgba(94,111,168,.22);
   --brass:#A87A12; --brass-text:#7A5608; --text:#1A2140; --muted:#56608A; --bad:#C2304A; --good:#1E8A57;
   --violet:#6A4FD8; --amber:#B86A0E; --queue:#D63B5A;
-  --seat-bg:rgba(246,248,255,.94); --sheet:#F7F8FD; --veil:rgba(40,48,90,.35);
+  --seat-bg:rgba(246,248,255,.94); --sheet:#F7F8FD; --veil:rgba(40,48,90,.35); --dimveil:rgba(233,237,248,.6);
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -197,6 +198,17 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .choice .chip{min-width:44px;height:44px;font-size:17px}
 .choice .row{justify-content:center;margin-top:10px}
 .crowded .choice{max-width:min(340px,42vw)}
+.sky.q{z-index:3}
+.choice.q{border-color:rgba(255,107,133,.8);box-shadow:0 0 0 4px rgba(255,107,133,.12),0 20px 44px rgba(3,6,24,.6);text-align:center;min-width:300px}
+.choice.q h2{color:#FF9DB0}
+[data-theme="light"] .choice.q h2{color:var(--queue)}
+.choice.q .hint{color:var(--text);font-weight:500;margin-top:6px}
+.choice.q .row{margin-top:10px}
+.btn.q{background:var(--queue);border-color:var(--queue);color:#2A0710;font-weight:700}
+.btn.q .s{color:inherit}
+.btn.q[disabled]{filter:saturate(.4);opacity:.7;cursor:default}
+.choice.pop{animation:pop .24s ease-out}
+@keyframes pop{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:none}}
 .crowded .choice .chip{min-width:40px;height:40px;font-size:16px}
 .sky .tv{font-family:var(--serif);font-size:15px;color:var(--muted);text-align:left;line-height:1.2}
 .sky .tv b{display:block;font-size:30px;line-height:1.1;color:var(--text)}
@@ -231,7 +243,12 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .hand .card{--w:clamp(80px,11.2vh,106px);transition:transform .15s,opacity .15s}
 .hand.myturn .cw.ok .card{transform:translateY(-14px);box-shadow:0 0 0 2px rgba(226,187,94,.8),0 14px 26px rgba(3,6,24,.55);cursor:pointer}
 .hand.myturn .cw.ok:hover .card{transform:translateY(-20px)}
-.hand.myturn .cw.no .card{opacity:.42;filter:saturate(.35)}
+.hand.myturn .cw.no .card::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--dimveil);pointer-events:none}
+.hand .cw:not(:last-child) .ribbon{left:calc(50% + var(--ov,0px) / 2)}
+.hand .cw:not(:last-child) .ix.br{visibility:hidden} /* covered by the next card anyway; this keeps it from peeking out under a raised card */
+/* the card you picked to queue */
+.hand.myturn .cw.pick .card{transform:translateY(-28px);box-shadow:0 0 0 3px var(--queue),0 0 26px rgba(255,107,133,.55),0 16px 28px rgba(3,6,24,.55)}
+.hand.myturn .cw.pick:hover .card{transform:translateY(-28px)}
 .cw.qd .card{box-shadow:0 0 0 2.5px var(--queue),0 0 22px rgba(255,107,133,.35),0 12px 24px rgba(3,6,24,.5)}
 .hand.myturn .cw.ok.qd .card{box-shadow:0 0 0 2.5px var(--queue),0 0 26px rgba(255,107,133,.5),0 14px 26px rgba(3,6,24,.55)}
 .ribbon{position:absolute;left:50%;top:-13px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;
@@ -250,7 +267,7 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .toggles{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
 .tg{min-width:22px;height:22px;padding:0 6px;border-radius:11px;display:inline-grid;place-items:center;border:1px solid var(--line);color:var(--muted);font-weight:500;font-size:12px}
 .tg.on{border-color:rgba(226,187,94,.7);color:var(--brass-text);background:rgba(226,187,94,.12)}
-.over b{font-family:var(--serif);font-size:21px;font-weight:700;margin-right:6px;color:var(--text)}
+.over b{display:block;font-family:var(--serif);font-size:21px;font-weight:700;line-height:1.15;color:var(--text)}
 .over b.o{color:var(--bad)}
 .over b.u{color:#8FB8FF}
 [data-theme="light"] .over b.u{color:#2D5FC4}
@@ -304,6 +321,10 @@ button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:2px so
 .sheet h2{font-family:var(--serif);font-size:28px;line-height:1.15}
 .sheet h3{font-family:var(--serif);font-size:19px;margin:18px 0 6px}
 .sheet .lede{color:var(--muted);margin-top:4px}
+.s2n-info{margin-top:14px}
+.s2n-info .toggles{font-size:14px;gap:6px}
+.s2n-info .tg{min-width:26px;height:26px;border-radius:13px;font-size:13.5px}
+.s2n-info .lede{color:var(--text);margin-top:8px}
 .sheet .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px;align-items:center}
 .sheet .hide{margin-left:auto;color:var(--muted);font-size:14px;padding:6px 8px}
 table.t{width:100%;border-collapse:collapse;margin-top:12px;font-size:14px}
@@ -403,6 +424,8 @@ table.t th{white-space:nowrap}
   .p-hand .hand{padding-top:24px;min-height:0}
   .p-hand .hand .card{--w:66px}
   .p-hand .hand.myturn .cw.ok .card{transform:translateY(-10px)}
+  .p-hand .hand.myturn .cw.pick .card,.p-hand .hand.myturn .cw.pick:hover .card{transform:translateY(-20px)}
+  .p-trick .choice.q{min-width:0}
   .overlay{inset:0;padding:10px;z-index:50}
   .overlay.tucked .peek{margin-bottom:calc(var(--phand,220px) + 10px)}
   .sheet{padding:18px 16px;max-height:92vh}
@@ -559,6 +582,7 @@ let me = -1;
 const ui = {
   feed: 'game', ptab: 'standings', chatSeenTs: 0, modal: null, tucked: false, tuckKey: null,
   trickIds: new Set(), toastTimer: null, s2n: null, bigBid: 0, bidKey: null,
+  qKey: null, qPick: null, qSent: false, qShown: null,
 };
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
@@ -577,6 +601,35 @@ function cardName(c) {
   if (c.type === 'wizard') return `Wizard (${WIZ_NAME[c.suit]})`;
   if (c.type === 'jester') return `Jester (${JES_NAME[c.suit]})`;
   return valLabel(c.value) + SUIT[c.suit] + VS;
+}
+
+// "1", "1 and 2", "1, 2 and 5"
+const listWords = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
+// Дразів: the super trump moves up by value, Jester → 2 → … → A → Wizard → Jester, keeping its kind of suit (as on the server)
+const KIND_SUITS = { normal: ['spades', 'hearts', 'clubs', 'diamonds'], wizard: ['star', 'grape', 'bee', 'seahorse'], jester: ['hex', 'knight', 'atlas', 'dortmund'] };
+function stepUp2(c) {
+  const k = KIND_SUITS[c.type].indexOf(c.suit);
+  if (c.type === 'jester') return { type: 'normal', value: 2, suit: KIND_SUITS.normal[k] };
+  if (c.type === 'wizard') return { type: 'jester', value: 0, suit: KIND_SUITS.jester[k] };
+  if (c.value === 14) return { type: 'wizard', value: 15, suit: KIND_SUITS.wizard[k] };
+  return { type: 'normal', value: c.value + 1, suit: c.suit };
+}
+// Choosing the number of cards for Дразів: it counts as round n, so the toggles that are on and divide n are active
+function s2nInfoHTML(n) {
+  const on = [...(S.toggles || [])].sort((a, b) => a - b);
+  if (!on.length) return '<p class="lede">No toggle is on, so with any number the super trump is used up once it\'s played.</p>';
+  const active = n ? on.filter(k => n % k === 0) : on;
+  const chips = `<div class="toggles"><span>Toggles on</span>${on.map(k => `<span class="tg${active.includes(k) ? ' on' : ''}">${k}</span>`).join('')}</div>`;
+  if (!n) return `${chips}<p class="lede">The ones that divide the number of cards will be active.</p>`;
+  const cards = `With ${n} card${n === 1 ? '' : 's'} each`;
+  if (!active.length) return `${chips}<p class="lede">${cards}, no toggle is active: the super trump is used up once it's played.</p>`;
+  const s = active.reduce((a, b) => a + b, 0);
+  const which = active.length === 1 ? `toggle ${active[0]} is active` : `toggles ${listWords(active)} are active`;
+  if (s % 15 === 0) return `${chips}<p class="lede">${cards}, ${which}: ${s} steps is a full circle, so the super trump is used up once it's played.</p>`;
+  let next = S.trumpCard;
+  for (let i = 0; next && i < s % 15; i++) next = stepUp2(next);
+  const move = S.trumpCard ? `: ${cardLabel(S.trumpCard)} → ${cardLabel(next)}` : '';
+  return `${chips}<p class="lede">${cards}, ${which}. The super trump moves ${s} step${s === 1 ? '' : 's'} up each time it's played${move}.</p>`;
 }
 
 // The same name as HTML, with the suit drawn as text (never as an emoji)
@@ -682,6 +735,7 @@ socket.on('session_replaced', () => {
 socket.on('error', msg => {
   if (!S) lobbyNotice(msg);
   else toast(msg);
+  if (ui.qSent) { ui.qSent = false; if (S) render(); } // a refused queue pick can be confirmed again
 });
 socket.on('game_state', st => {
   S = st;
@@ -781,6 +835,7 @@ function trickComplete(v) { return v.trick.length === S.players.length && v.last
 
 function renderGame() {
   const v = view();
+  if (!myQueueChoice()) { ui.qKey = ui.qPick = ui.qShown = null; ui.qSent = false; } // the next queue choice starts fresh
   renderWhere(v);
   renderTable(v);
   renderPrompt(v);
@@ -818,10 +873,14 @@ function seatHTML(i, v, compact) {
   const bid = v.bids[i];
   const won = v.tricks[i] || 0;
   let bidLine = '';
-  if (bid !== undefined) {
+  // Until everyone has bid (and the Дразів dealer has changed their bid if needed), a seat just shows its bid
+  const stillBidding = v.bidding || S.state === 's2_dealer_adjust';
+  if (bid !== undefined && stillBidding) {
+    bidLine = `<span>bid ${bid}</span>`;
+  } else if (bid !== undefined) {
     const pips = [];
     for (let k = 0; k < Math.max(bid, won); k++) pips.push(`<i class="pip${k < Math.min(won, bid) ? ' won' : ''}${k >= bid ? ' over' : ''}"></i>`);
-    const words = bid === 0 ? 'bid 0' : `${won} of ${bid}`; // over a zero bid shows as red pips
+    const words = `${won} of ${bid}`; // "1 of 0" marks a player over a zero bid
     bidLine = `${pips.length ? `<span class="pips">${pips.join('')}</span>` : ''}${compact && bid ? '' : `<span>${words}</span>`}`;
   } else if (v.bidding && v.current === i) bidLine = '<span>bidding…</span>';
   else bidLine = '<span>&nbsp;</span>';
@@ -866,15 +925,16 @@ function renderTable(v) {
   const n = S.players.length;
   const seats = S.players.map((_, i) => seatHTML(i, v, false)).join('');
   const plays = v.trick.map((p, k) => playHTML(p, k, v, false)).join('');
-  // empty places for the players still to play (only while a trick is being played)
+  // empty places for the players still to play, from the start of every trick (before the first card too)
   let slots = '';
-  if (v.playing && v.trick.length && v.trick.length < n) {
+  if (v.playing && v.trick.length < n) {
     const played = new Set(v.trick.map(p => p.playerIndex));
     for (let i = 0; i < n; i++) if (!played.has(i)) { const [x, y] = slotPos(i); slots += `<div class="play" style="--x:${x}%;--y:${y}%"><div class="slot">${i === me ? 'your card' : nameOf(i)}</div></div>`; }
   }
   $('table').classList.toggle('crowded', n >= 6);
   const choice = choiceHTML(v);
-  $('table-items').innerHTML = seats + slots + plays + `<div class="sky">${skyContent(v, false)}${choice !== null ? `<div class="choice">${choice}</div>` : ''}</div>`;
+  const q = myQueueChoice();
+  $('table-items').innerHTML = seats + slots + plays + `<div class="sky${q ? ' q' : ''}">${q ? '' : skyContent(v, false)}${choice !== null ? `<div class="${choiceClass()}">${choice}</div>` : ''}</div>`;
   // slide newly played cards from their player's seat to the table
   const arriving = [...document.querySelectorAll('#table-items .play.arriving')];
   if (arriving.length) requestAnimationFrame(() => requestAnimationFrame(() => arriving.forEach(el => {
@@ -909,7 +969,26 @@ function bidControls(max, forbidden, act) {
     <button class="btn" data-act="${act}" data-v="big" ${ui.bigBid === forbidden ? 'disabled' : ''}>Bid</button></div>`;
 }
 
-// What you have to choose right now (your bid, the Дразів trump value, the dealer's bid change), or null
+// You won a trick with a dishonorable steal and have to queue a card
+function myQueueChoice() {
+  return !!(S && S.state === 'queue_select' && S.dishonorablePending && S.dishonorablePending.playerIndex === me);
+}
+// The card you've picked to queue (not sent until you confirm), or null. A new queue choice starts with nothing picked.
+function queuePick() {
+  const key = `${S.code}-${S.currentRound}-${sum(S.tricks)}`;
+  if (ui.qKey !== key) { ui.qKey = key; ui.qPick = null; ui.qSent = false; }
+  const queued = new Set(((S.queues && S.queues[me]) || []).map(c => c.id));
+  return (S.myHand || []).find(c => c.id === ui.qPick && !queued.has(c.id)) || null;
+}
+// The choice panel's class: the queue popup is coral, and pops in once when it first appears
+function choiceClass() {
+  if (!myQueueChoice()) return 'choice';
+  const fresh = ui.qShown !== ui.qKey;
+  ui.qShown = ui.qKey;
+  return `choice q${fresh ? ' pop' : ''}`;
+}
+
+// What you have to choose right now (your bid, the Дразів trump value, the dealer's bid change, the card to queue), or null
 function choiceHTML(v) {
   const st = S.state;
   const key = `${st}-${S.currentRound}-${S.s2N}`;
@@ -925,6 +1004,12 @@ function choiceHTML(v) {
     return `<h2>Choose the trump value</h2><p>A Jester was flipped.</p><div class="chips">${chips}</div>`;
   }
   if (st === 's2_bidding' && v.current === me) return `<h2>Your bid</h2>${bidControls(S.s2N, -1, 's2-bid')}`;
+  if (myQueueChoice()) {
+    const pick = queuePick();
+    const head = '<h2>Choose a card to queue</h2><p>You won the trick with a dishonorable steal.</p>';
+    if (!pick) return `${head}<p class="hint">Pick a card from your hand</p>`;
+    return `${head}<div class="row"><button class="btn q" data-act="queue-confirm"${ui.qSent ? ' disabled' : ''}><span>Queue ${cardLabel(pick)}</span></button></div><p>or pick another card</p>`;
+  }
   if (st === 's2_dealer_adjust' && S.s2DealerIndex === me) {
     const b = S.s2Bids[me];
     return `<h2>Change your bid</h2><p>The bids add up to ${S.s2N}.</p><div class="row">${b > 0 ? `<button class="btn quiet" data-act="s2-adjust" data-v="-1">Bid ${b - 1}</button>` : ''}${b < S.s2N ? `<button class="btn quiet" data-act="s2-adjust" data-v="1">Bid ${b + 1}</button>` : ''}</div>`;
@@ -975,7 +1060,8 @@ function handHTML(v) {
     let ok = false;
     if (playTurn) ok = playable.has(c.id);
     if (queueTurn) ok = !qIndex.has(c.id);
-    const cls = ['cw', (playTurn || queueTurn) ? (ok ? 'ok' : 'no') : '', qIndex.has(c.id) ? 'qd' : ''].join(' ');
+    const pickId = queueTurn ? (queuePick() || {}).id : null;
+    const cls = ['cw', (playTurn || queueTurn) ? (ok ? 'ok' : 'no') : '', qIndex.has(c.id) ? 'qd' : '', c.id === pickId ? 'pick' : ''].join(' ');
     let ribbon = '';
     if (qIndex.has(c.id)) ribbon = `<span class="ribbon">🔒 Queued${queued.length > 1 ? ' ' + (qIndex.get(c.id) + 1) : ''}</span>`;
     else if (pending.has(c.id)) ribbon = '<span class="ribbon dice">🎲 Hidden queue</span>';
@@ -991,20 +1077,23 @@ function renderHand(v) {
     el.classList.toggle('myturn', h.myturn);
   }
 }
-// Overlap the cards when the hand is wider than the space for it
+// Your hand: the cards always overlap a little; a hand too wide for its space overlaps more, then scrolls
+const HAND_SHOWN = 0.64; // how much of each card shows in your hand
 function fitHands() {
   for (const id of ['hand', 'p-hand-cards']) {
     const el = $(id);
     if (!el || !el.offsetParent) continue;
     const cards = el.querySelectorAll('.cw');
-    if (cards.length < 2) continue;
+    if (!cards.length) continue;
+    const n = cards.length;
     const w = cards[0].offsetWidth;
     const space = el.clientWidth - 4;
-    const gap = id === 'hand' ? 12 : 6;
+    // Cards overlap a little, like a hand held at the table: each shows about two thirds of its width.
+    // A hand too big for that squeezes further (down to the corner of each card), then scrolls.
+    const shown = Math.round(w * HAND_SHOWN);
     const minShown = id === 'hand' ? 30 : 26; // enough to read the corner of each card
-    const need = cards.length * w + (cards.length - 1) * gap;
-    const ov = need <= space ? gap : Math.max(minShown - w, (space - w) / (cards.length - 1) - w);
-    el.style.setProperty('--ov', ov + 'px');
+    const step = n < 2 || (n - 1) * shown + w <= space ? shown : Math.max(minShown, (space - w) / (n - 1));
+    el.style.setProperty('--ov', (step - w) + 'px');
     const scrolls = el.scrollWidth > el.clientWidth + 1;
     el.classList.toggle('scrolls', scrolls);
     // A very big hand scrolls: when your turn starts, bring the first card you can play into view
@@ -1033,8 +1122,11 @@ function factsHTML(v, compact) {
   let over = '';
   if (placed === n && tricksTotal) {
     const d = total - tricksTotal;
-    over = d > 0 ? `<b class="o">${d} over</b>` : d < 0 ? `<b class="u">${-d} under</b>` : '<b>Even</b>';
-    over += `${total} bid for ${tricksTotal} tricks`;
+    // same words as the server's log: exactly one under is "quasi-under"; one over with the dealer's bid above 0 is "quasi-over"
+    const dealerBid = bids[s2 ? S.s2DealerIndex : S.dealerIndex];
+    const word = d === -1 ? 'quasi-under' : d === 1 && dealerBid > 0 ? 'quasi-over' : d > 0 ? `${d} over` : d < 0 ? `${-d} under` : 'Even';
+    over = `<b class="${d > 0 ? 'o' : d < 0 ? 'u' : ''}">${word}</b>`;
+    over += `${total} bid for ${tricksTotal} trick${tricksTotal === 1 ? '' : 's'}`;
   } else if (placed) over = `${total} bid so far`;
   const toggles = divs.length ? `<div class="toggles" title="Toggles that can act this round (the divisors of ${s2 ? S.s2N : S.currentRound}); the highlighted ones are on"><span>Toggles</span>${divs.map(k => `<span class="tg${active.has(k) ? ' on' : ''}">${k}</span>`).join('')}</div>` : '';
   if (compact) {
@@ -1178,18 +1270,18 @@ function renderOverlay(v) {
     if (ui.s2n === null || ui.s2n > S.s2MaxN) ui.s2n = Math.min(5, S.s2MaxN);
     html = sheet('s2lobby', `<h2>Дразів</h2><p class="lede">${nameOf(dealer)} won Stage 1 and deals. Play goes counter-clockwise.</p>
       ${dealer === me ? `<h3>How many cards each?</h3><div class="row"><span class="stepper"><button data-act="s2n" data-d="-1" aria-label="Fewer">−</button><output id="s2n-out">${ui.s2n}</output><button data-act="s2n" data-d="1" aria-label="More">+</button></span><span class="muted">1 to ${S.s2MaxN}</span></div>
+        <div id="s2n-info" class="s2n-info" aria-live="polite">${s2nInfoHTML(ui.s2n)}</div>
         <div class="actions"><button class="btn" id="s2-deal" data-act="s2-deal">Deal</button></div>`
-        : `<div class="actions"><span class="muted">Waiting for ${nameOf(dealer)} to choose how many cards each player gets.</span></div>`}`, false);
+        : `<div class="s2n-info">${s2nInfoHTML(null)}</div><div class="actions"><span class="muted">Waiting for ${nameOf(dealer)} to choose how many cards each player gets.</span></div>`}`, false);
   } else if (st === 'final_end') {
-    const catText = { positive: '', zero: 'zero', negative: 'one negative', double_negative: 'two negatives' };
     const s2 = new Map((S.s2RoundScore || []).map(r => [r.playerIndex, r]));
     const rows = (S.finalRankingWithTitles || []).map((r, k) => {
       const d = s2.get(r.playerIndex);
       const under = [r.title ? `<span class="title">${esc(r.title)}</span>` : '', r.tiebreakerCard ? `<small class="evn">tie-break draw ${cardLabel(r.tiebreakerCard)}</small>` : ''].join('');
       return `<tr><td class="nm">${k + 1}. ${esc(r.name)}${under ? `<br>${under}` : ''}</td><td>${r.stage1Score}</td>
-        <td>${r.stage2Score > 0 ? '+' : ''}${r.stage2Score}${d ? `<small class="evn nw">bid ${d.bid}, won ${d.won}</small>` : ''}</td><td><b>${r.product}</b>${catText[r.cat] ? `<small class="evn">${catText[r.cat]}</small>` : ''}</td></tr>`;
+        <td>${r.stage2Score > 0 ? '+' : ''}${r.stage2Score}${d ? `<small class="evn nw">bid ${d.bid}, won ${d.won}</small>` : ''}</td><td><b>${r.cat === 'double_negative' ? `=${Math.abs(r.product)}` : r.product}</b></td></tr>`; // = marks two negative scores
     }).join('');
-    html = sheet('final', `<h2>Final results</h2><p class="lede">Final score = Stage 1 × Дразів. Positive results rank first, then zero, then one negative score, then two negative scores.</p>
+    html = sheet('final', `<h2>Final results</h2><p class="lede">Final score = Stage 1 × Дразів. Positive results rank first, then zero, then one negative score, then two negative scores (shown with =).</p>
       <div class="tw"><table class="t"><thead><tr><th>Player</th><th>Stage 1</th><th>Дразів</th><th>Final</th></tr></thead><tbody>${rows}</tbody></table></div>
       <div class="actions"><button class="btn" data-act="back-to-lobby">Back to the lobby</button>${hideBtn}</div>`, true);
   }
@@ -1227,7 +1319,7 @@ function renderPhone(v) {
   let trick = order.map(i => plays.has(i) ? playHTML(plays.get(i)[0], plays.get(i)[1], v, true)
     : `<div class="play"><div class="tagrow"></div><div class="slot">${i === me ? 'you' : ''}</div><span class="nm">${nameOf(i)}</span></div>`).join('');
   const choice = choiceHTML(v);
-  $('p-trick').innerHTML = choice !== null ? `<div class="choice">${choice}</div>` : v.playing ? trick : '';
+  $('p-trick').innerHTML = choice !== null ? `<div class="${choiceClass().replace(' pop', '')}">${choice}</div>` : v.playing ? trick : '';
   $('p-trick').classList.toggle('hidden', choice === null && !v.playing);
   // When a choice comes up, make sure it's on screen
   const ck = choice !== null ? ui.bidKey : null;
@@ -1282,7 +1374,14 @@ setTheme((() => { try { return localStorage.getItem(THEME_KEY) || 'dark'; } catc
 function clickCard(id) {
   if (!S) return;
   const v = view();
-  if (S.state === 'queue_select' && S.dishonorablePending && S.dishonorablePending.playerIndex === me) return socket.emit('select_queue_card', { cardId: id });
+  if (myQueueChoice()) {
+    // pick the card; it's only queued when you confirm in the middle of the table
+    const queued = new Set(((S.queues && S.queues[me]) || []).map(c => c.id));
+    if (queued.has(id) || ui.qSent) return;
+    queuePick();
+    ui.qPick = id;
+    return render();
+  }
   if (S.state === 'playing' && v.current === me && (S.myPlayable || []).includes(id)) return socket.emit('play_card', { cardId: id });
   if (S.state === 's2_playing' && v.current === me && (S.myPlayable || []).includes(id)) return socket.emit('s2_play_card', { cardId: id });
 }
@@ -1310,11 +1409,18 @@ const actions = {
   'next-round': () => socket.emit('next_round'),
   'start-s2': () => socket.emit('start_stage2'),
   'skip-s2': () => socket.emit('skip_stage2'),
-  s2n: el => { ui.s2n = Math.max(1, Math.min(S.s2MaxN, ui.s2n + Number(el.dataset.d))); $('s2n-out').textContent = ui.s2n; },
+  s2n: el => { ui.s2n = Math.max(1, Math.min(S.s2MaxN, ui.s2n + Number(el.dataset.d))); $('s2n-out').textContent = ui.s2n; $('s2n-info').innerHTML = s2nInfoHTML(ui.s2n); },
   's2-deal': () => socket.emit('s2_set_n', { n: ui.s2n }),
   's2-trump': el => socket.emit('s2_set_trump', { value: Number(el.dataset.v) }),
   's2-bid': el => socket.emit('s2_place_bid', { bid: el.dataset.v === 'big' ? ui.bigBid : Number(el.dataset.v) }),
   's2-adjust': el => socket.emit('s2_dealer_adjust', { adjustment: Number(el.dataset.v) }),
+  'queue-confirm': () => {
+    const c = myQueueChoice() && queuePick();
+    if (!c || ui.qSent) return;
+    ui.qSent = true;
+    socket.emit('select_queue_card', { cardId: c.id });
+    render();
+  },
   tuck: () => { const ov = document.querySelector('#overlay .overlay'); if (ov) { ui.tucked = true; ui.tuckKey = ov.id.replace('ov-', ''); ov.classList.add('tucked'); } },
   untuck: () => { ui.tucked = false; ui.tuckKey = null; const ov = document.querySelector('#overlay .overlay'); if (ov) ov.classList.remove('tucked'); },
   'back-to-lobby': () => { socket.emit('leave_room'); forgetSession(); S = null; showScreen('lobby'); showRejoinOffer(); },
