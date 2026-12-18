@@ -1,6 +1,6 @@
 {
   "name": "wizard-card-game",
-  "version": "1.3.2",
+  "version": "1.3.7",
   "description": "Custom Wizard card game multiplayer",
   "main": "server.js",
   "scripts": {

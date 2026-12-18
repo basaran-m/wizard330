@@ -284,14 +284,17 @@ function selectTarget(players, lastTargetFailed, targetHistory, round) {
     eligible.push(i);
   });
   if (eligible.length === 0) return null;
-  const weights = eligible.map(i => Math.max(Math.round(players[i].score), 1));
+  // Fainted players are only chosen when no eligible player is awake
+  const awake = eligible.filter(i => !players[i].fainted);
+  const pool = awake.length ? awake : eligible;
+  const weights = pool.map(i => Math.max(Math.round(players[i].score), 1));
   const total = weights.reduce((s, w) => s + w, 0);
   let r = crypto.randomInt(total);
-  for (let k = 0; k < eligible.length; k++) {
-    if (r < weights[k]) return eligible[k];
+  for (let k = 0; k < pool.length; k++) {
+    if (r < weights[k]) return pool[k];
     r -= weights[k];
   }
-  return eligible[eligible.length - 1];
+  return pool[pool.length - 1];
 }
 
 // ── TOGGLES ─────────────────────────────────────────────────────────────────
@@ -475,7 +478,18 @@ function rankFinalScores(players) {
   return scored;
 }
 
+// How the bids compare with the number of tricks: exactly one under is "quasi-under"; exactly one over with
+// the dealer's bid above 0 is "quasi-over"; otherwise "2 under", "1 over", …
+function overUnderWord(diff, dealerBid) {
+  if (diff === -1) return 'quasi-under';
+  if (diff === 1 && dealerBid > 0) return 'quasi-over';
+  if (diff > 0) return `${diff} over`;
+  if (diff < 0) return `${-diff} under`;
+  return 'even';
+}
+
 module.exports = {
+  overUnderWord,
   buildGameDeck, drawSeatingCards, dealRound, flipCard, createDoubleDeck, createStandardDeck,
   POSETS, suitOrderFor, suitAbove, suitCovers,
   explainTrick, determineTrickWinner, currentTrickWinner, effectiveLedSuit,

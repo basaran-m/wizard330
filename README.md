@@ -238,7 +238,7 @@ A steal is announced the moment it's played (a "dishonorable steal" tag on the c
 
 ### Queues
 
-**Queueing after a steal:** if there are **more than 2 tricks left** in the round (cards that are already queued count, since they are still tricks to play) and you have a card that isn't queued yet, you choose a card to queue right away. Otherwise the queue is **deferred** to the next round.
+**Queueing after a steal:** if there are **more than 2 tricks left** in the round (cards that are already queued count, since they are still tricks to play) and you have a card that isn't queued yet, you choose a card to queue right away: a popup in the middle of the table asks you to pick one from your hand, and the **Queue** button in the popup confirms it. Otherwise the queue is **deferred** to the next round.
 
 **Queued cards** stay in your hand. Everyone sees them as small locked cards with a coral border next to your seat; in your hand they have a **🔒 Queued** ribbon (numbered if you have several). Queues are first in, first out: on your turn, if your front queued card is a legal play, you **must** play it. If it isn't (you have to follow suit with another card), you play normally.
 
@@ -252,7 +252,7 @@ Queues never carry into Дразів, which has no queue.
 
 - At the end of each round, every player who **missed their bid faints** (😵)
 - Fainting is a status: a fainted player **stays fainted**, even after hitting later bids, until **every** player has fainted. Then everyone wakes up at the end of that round (🌅). Earlier faints count: if Ana faints in round 2 and everyone else misses in round 5, everyone wakes up at the end of round 5
-- Fainted players keep playing and scoring, and can be the target
+- Fainted players keep playing and scoring. They can still be the target, but only when nobody who isn't fainted can be
 - Fainting decides the Stage 1 ranking (see Stage 1 — Scoring): **only a player who isn't fainted can win Stage 1**
 - Fainting is separate from the 330 death below, and doesn't affect titles or Дразів
 - The round results say who fainted. When everyone wakes up, a player who had fainted in an earlier round shows "woke up (fainted in round 3)", and one who fainted in that same round shows "fainted, woke up"
@@ -270,9 +270,10 @@ At the start of each round, one player is chosen as the target, at random but we
 
 Who can be the target:
 - Round 1: everyone (with all scores at 0, everyone has the same chance)
-- Later rounds: only players with a **positive** score; dead and fainted players can be targeted too
+- Later rounds: only players with a **positive** score; dead players can be targeted too
 - Nobody can be the target more than 2 rounds in a row
 - A player who missed their bid as target can't be the target in the very next round
+- **Fainted players** are only chosen when none of the players who qualify is awake; otherwise the target is drawn from the awake ones
 - If nobody qualifies, there is no target that round
 
 ---
@@ -313,7 +314,7 @@ One card is flipped to decide the **trump value** (a value, not a suit: every ca
 
 **Super trump in Stage 2:** the card that was flipped in the final round of Stage 1, even if it moved or was used up during that round. It beats everything, as in Stage 1. The Дразів trump card and trump value are separate from it.
 
-**Toggles in Stage 2:** the toggles keep their state from Stage 1. Дразів counts as round n (the number of cards each player got): the ON toggles that divide n are active, and they add up to s. The Дразів flip doesn't switch any toggle.
+**Toggles in Stage 2:** the toggles keep their state from Stage 1. Дразів counts as round n (the number of cards each player got): the ON toggles that divide n are active, and they add up to s. The Дразів flip doesn't switch any toggle. While the dealer chooses n, the page shows the toggles that are ON, lights up the ones that would be active with the number shown, and says how far the super trump would move (for example "toggles 1 and 2 are active. The super trump moves 3 steps up each time it's played: 7♥ → 10♥").
 
 The Wizard and Jester counters start again from zero, and the card flipped for Stage 2 counts.
 
@@ -369,9 +370,11 @@ Players are ranked by category first, then by final score within the category:
 | Category | Condition | Shown as |
 |----------|-----------|----------|
 | Positive (best) | Both scores positive | 600 |
-| Zero | Either score is zero, so the final score is 0 | 0, "zero" |
-| Negative | One score positive, the other negative | −600, "one negative" |
-| Double negative (worst) | Both scores negative | 600, "two negatives" |
+| Zero | Either score is zero, so the final score is 0 | 0 |
+| Negative | One score positive, the other negative | −600 |
+| Double negative (worst) | Both scores negative | =600 |
+
+A double negative is marked with **=** (two minus signs): the product of two negative scores is positive, but it ranks last.
 
 A final score of 0 beats every negative and double-negative result. Ties are broken by a card draw (same card order as the seating draw).
 
@@ -413,29 +416,54 @@ Below the standings, "Confirmed so far" shows how many **different** Wizards and
 
 ## Interface Guide
 
-**Table.** You are always at the bottom; play goes clockwise in Stage 1 and counter-clockwise in Дразів. Each seat shows the player's name, a dealer button (D), status markers (😵 fainted, 💀 dead, 🌙 revived, 🎯 target, offline), and this round's bid as dots that fill in as tricks are won (red when over the bid). The player whose turn it is glows.
+**Table.** You are always at the bottom; play goes clockwise in Stage 1 and counter-clockwise in Дразів. Each seat shows the player's name, a dealer button (D), status markers (😵 fainted, 💀 dead, 🌙 revived, 🎯 target, offline), and this round's bid: "bid 2" while the bidding is going on, then dots that fill in as tricks are won (red when over the bid) with "1 of 2". A zero bid shows "0 of 0", and "1 of 0" with a red dot once that player has taken a trick. The player whose turn it is glows.
 
 **Middle of the table.** In Stage 1, the round's suit diagram; the led suit gets a ring during a trick. In Дразів, the card flipped for the trump value, beside the trump value (with "chosen by …" when a Jester was flipped and the dealer picked it). That card is not part of the trick. When it's your turn to bid, your bid buttons appear here, under the diagram (the dealer's forbidden bid is crossed out); the same goes for choosing the Дразів trump value and the dealer's bid change.
 
-**Trick.** Cards land in front of the player who played them. The first card is marked **led**, and a steal is tagged **dishonorable steal** the moment it's played. Nothing else is shown until the last card is down; then the winning card lights up and the explanation appears.
+**Trick.** From the start of every trick, an empty place for each player (labelled with their name, "your card" for you) shows where the cards will go. Cards land in front of the player who played them. The first card is marked **led**, and a steal is tagged **dishonorable steal** the moment it's played. Nothing else is shown until the last card is down; then the winning card lights up and the explanation appears.
 
-**Queues.** A queued card shows as a small locked card with a coral border next to its owner's seat ("queued"); a hidden deferred card shows face down. In your own hand, queued cards have a 🔒 Queued ribbon and a coral glow, and your hidden deferred card has a 🎲 Hidden queue ribbon.
+**Queues.** A queued card shows as a small locked card with a coral border next to its owner's seat ("queued"); a hidden deferred card shows face down. In your own hand, queued cards have a 🔒 Queued ribbon and a coral glow, and your hidden deferred card has a 🎲 Hidden queue ribbon. When you have to queue a card after a steal, a coral popup in the middle of the table says so: click a card in your hand to pick it (it rises with a coral ring), then press **Queue …** in the popup. Until then you can pick another card; nothing is queued before you confirm.
 
 **Cards.** Every normal card shows its suit large in the middle (a little larger on Aces) and its value in the corners.
 
-**Your hand.** On your turn the cards you may play are raised and the rest are dimmed; click (or tap, or Tab and Enter) to play. The prompt beside it only says "Your turn" or whose turn it is. Very big hands overlap and can scroll sideways.
+**Your hand.** Your cards overlap a little (about two thirds of each card shows) and sit together in the middle; a big hand overlaps more, and a very big one scrolls sideways. On your turn the cards you may play are raised and the rest are greyed out; click (or tap, or Tab and Enter) to play. The prompt beside it only says "Your turn" or whose turn it is.
 
-**Beside your hand.** The super trump and the next super trump ("None" if it will be used up; greyed out once used), the toggles that can act this round with the active ones lit, and the bid total ("1 over: 13 bid for 12 tricks").
+**Beside your hand.** The super trump and the next super trump ("None" if it will be used up; greyed out once used), the toggles that can act this round with the active ones lit, and the bid total once everyone has bid: "quasi-under" when the bids are exactly one under the number of tricks, "quasi-over" when they're exactly one over and the dealer bid more than 0, otherwise "2 under", "1 over" and so on, with "13 bid for 12 tricks" under it. The game log uses the same words when bidding ends.
 
 **Right panel.** Standings in the order of the end-of-Stage-1 ranking, with statuses; the confirmed Wizard and Jester counts; the game log and the chat in tabs (a badge counts unread messages). The log follows new events only while you're scrolled to the bottom.
 
 **Results.** Round results, the Stage 1 ranking and the final results appear over the table. **Look at the table** hides them; **Show results** brings them back.
 
-**Phones.** At the top, a strip with the super trump (labelled), the suit diagram (in Дразів, the card flipped for the trump value, labelled with the value), the toggles, the next super trump and the bid total; then the seats in a grid, the trick in a row (or your bid buttons when it's your turn to bid), and Standings / Log / Chat tabs. Your hand stays fixed at the bottom of the screen.
+**Phones.** At the top, a strip with the super trump (labelled), the suit diagram (in Дразів, the card flipped for the trump value, labelled with the value), the toggles, the next super trump and the bid total; then the seats in a grid, the trick in a row (or your bid buttons, or the queue popup, when it's your turn to choose), and Standings / Log / Chat tabs. Your hand stays fixed at the bottom of the screen.
 
 **Light and dark mode:** the ☾ / ☀ button (top right; on phones in the ⋯ menu). Each player's choice is saved on their own device.
 
 ---
+
+## Changes in version 1.3.7
+
+- **Your hand:** the cards overlap a little and sit together in the middle, instead of spreading across the whole bar. Cards you can't play are solid grey instead of see-through, so overlapping cards no longer show through each other.
+- **Queueing after a steal:** a popup in the middle of the table tells the player to choose a card. Clicking a card only picks it; the **Queue** button in the popup confirms it. Before, clicking a card queued it straight away.
+- **Choosing the number of cards for Дразів:** the dealer sees the toggles that are ON, lit when they'd be active with the number shown, and how far the super trump would move. The other players see the toggles that are ON while they wait.
+- **Card places:** on computers, the empty places with the players' names show from the start of every trick. Before, they only appeared once the first card was played. Phones already showed them.
+- **Final results:** a double negative shows as "=600". The words "one negative", "two negatives" and "zero" are gone.
+
+## Changes in version 1.3.6
+
+- The bid total says "quasi-under" when the bids are exactly one under the number of tricks, and "quasi-over" when they're exactly one over and the dealer's bid is above 0 (one over with the dealer on 0 still says "1 over"). Same in Дразів (with its number of cards) and in the game log ("Bidding done — quasi-under").
+- The game log no longer puts a sign in front of the bid total: "2 under" instead of "-2 under", "1 over" instead of "+1 over".
+
+## Changes in version 1.3.5
+
+- Once bidding is over, a zero bid shows tricks won like any other bid ("0 of 0", then "1 of 0" with a red dot when the player goes over), instead of always "bid 0".
+
+## Changes in version 1.3.4
+
+- Target: fainted players are only chosen when none of the players who qualify is awake. Before, fainted players were as likely to be chosen as anyone else.
+
+## Changes in version 1.3.3
+
+- While the bidding is going on, each seat shows the player's bid ("bid 1") instead of tricks won so far ("0 of 1"). Once everyone has bid (in Дразів, after the dealer's change if needed), the seats switch to tricks won.
 
 ## Changes in version 1.3.2
 

@@ -1103,7 +1103,7 @@ io.on('connection', (socket) => {
 
     if (allIn) {
       room.overUnder = total(room.bids) - room.currentRound;
-      const ouText = room.overUnder > 0 ? `+${room.overUnder} over` : room.overUnder < 0 ? `${room.overUnder} under` : 'exactly right';
+      const ouText = G.overUnderWord(room.overUnder, room.bids[room.dealerIndex]);
       addEvent(room, `Bidding done — ${ouText}`, 'event');
       revealDeferredQueues(room);
       room.state = 'playing';
@@ -1217,7 +1217,7 @@ io.on('connection', (socket) => {
         room.s2CurrentPlayerIndex = room.s2DealerIndex;
       } else {
         room.s2OverUnder = sumBids - room.s2N;
-        const ouText = sumBids > room.s2N ? `+${sumBids - room.s2N} over` : `${sumBids - room.s2N} under`;
+        const ouText = G.overUnderWord(sumBids - room.s2N, room.s2Bids[room.s2DealerIndex]);
         addEvent(room, `Дразів bidding done — ${ouText}`, 'event');
         startS2Play(room);
       }
@@ -1236,7 +1236,7 @@ io.on('connection', (socket) => {
     if (adjusted < 0 || adjusted > room.s2N) return fail('That would put your bid out of range');
     room.s2Bids[room.s2DealerIndex] = adjusted;
     const sumBids = total(room.s2Bids);
-    const ouText = sumBids > room.s2N ? `+${sumBids - room.s2N} over` : `${sumBids - room.s2N} under`;
+    const ouText = G.overUnderWord(sumBids - room.s2N, room.s2Bids[room.s2DealerIndex]);
     addEvent(room, `Дразів bidding done — ${ouText}`, 'event');
     room.s2OverUnder = sumBids - room.s2N;
     startS2Play(room);
